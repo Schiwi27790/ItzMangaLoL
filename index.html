@@ -3939,7 +3939,13 @@ async function home(reset=true){
     }else{
       const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
       if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;const _eo=effOrigin();if(_eo)v.c=_eo;if(filt.status)v.stt=filt.status;
-      const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
+      const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v).catch(e=>{
+        // A failed AniList search must not prevent the connected source catalogs
+        // from returning matches; the global provider search runs after render.
+        if(!browse.q)throw e;
+        latestErr=e;
+        return {Page:{media:[],pageInfo:{hasNextPage:false}}};
+      });
       const page=(d&&d.Page)||{};
       media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
       hasMore=!!(page.pageInfo&&page.pageInfo.hasNextPage);
