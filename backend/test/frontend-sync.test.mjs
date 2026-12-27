@@ -1351,6 +1351,8 @@ test("global search covers connected catalogs and their proxy routes", () => {
     assert.ok(proxy.includes('u.pathname === "' + route + '"'), route + " has a proxy handler");
   }
   assert.ok(app.includes('async function allSourceSearchSection(q)'), "global source aggregator exists");
+  assert.ok(app.includes("if(!browse.q)throw e;"), "AniList failures do not block provider search results");
+  assert.ok(app.includes("allSourceSearchSection(browse.q)"), "provider search is launched for each search query");
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&"+ratingQuery())'), "MangaDex is searched directly");
   assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
   assert.equal((proxy.match(/res\.text\(\)\.match\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
