@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS libraries (
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 
+-- The cron reads the most recently active libraries; without this it scans all.
+CREATE INDEX IF NOT EXISTS idx_libraries_updated ON libraries(updated_at DESC);
+
 -- Per-user app settings (content filter, content/reader preferences, theme,
 -- home section order/visibility) stored as JSON keyed by user id (sub).
 CREATE TABLE IF NOT EXISTS user_settings (

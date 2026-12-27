@@ -6927,7 +6927,7 @@ function boardPage(){
   const signInBtn=$("#bdSignIn");if(signInBtn)signInBtn.onclick=openAuth;
   if(refreshBtn)refreshBtn.onclick=()=>loadBoard(false);
   loadBoard(false);
-  boardPollTimer=setInterval(()=>{if(view==="board"&&!document.hidden)loadBoard(true);},15000);
+  boardPollTimer=setInterval(()=>{if(view==="board"&&!document.hidden)loadBoard(true);},30000);
 }
 async function pullCloudLibrary(){
   if(!syncEnabled()||syncing) return;

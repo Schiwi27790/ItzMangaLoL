@@ -1327,10 +1327,10 @@ async function handleUpdatesGet(request, env) {
   }
   const updates = {};
   let newest = 0;
-  for (let i = 0; i < favKeys.length; i += 20) {
-    const batch = favKeys.slice(i, i + 20).flatMap(k => [
+  // 6 keys per title x 16 = 96; D1 allows at most 100 bound parameters.
+  for (let i = 0; i < favKeys.length; i += 16) {
+    const batch = favKeys.slice(i, i + 16).flatMap(k => [
       latestCacheKey(k, "md", ratingKey),
-      String(k) + "|md|" + ratingKey,
       String(k) + "|cz|" + ratingKey,
       String(k) + "|wc|" + ratingKey,
       String(k) + "|rr|" + ratingKey,
@@ -3890,6 +3890,34 @@ function isProxyPath(pathname) {
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/") || pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
+// Short-lived in-memory cache for public reads, so a traffic spike costs one D1
+// read per window instead of one per visitor. Per isolate (the Cache API does
+// nothing on workers.dev). Keyed by DB binding; any write clears it.
+const PUBLIC_CACHE_TTL = 10 * 1000;
+const PUBLIC_CACHE_MAX = 50;
+const publicCaches = new WeakMap();
+
+async function cachedPublic(request, env, load) {
+  let cache = publicCaches.get(env.DB);
+  if (!cache) publicCaches.set(env.DB, (cache = new Map()));
+  const hit = cache.get(request.url);
+  if (hit && now() - hit.at < PUBLIC_CACHE_TTL) return json(await hit.data);
+  // Cache the promise so a burst of simultaneous visitors shares one load.
+  const data = load().then(async (res) => {
+    if (!res.ok) throw res;
+    return res.json();
+  });
+  if (cache.size >= PUBLIC_CACHE_MAX) cache.clear();
+  cache.set(request.url, { at: now(), data });
+  try {
+    return json(await data);
+  } catch (err) {
+    cache.delete(request.url);
+    if (err instanceof Response) return err.clone();
+    throw err;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -3897,6 +3925,8 @@ export default {
     if (request.method === "OPTIONS") {
       return withCors(env, request, new Response(null, { status: 204 }));
     }
+
+    if (request.method !== "GET" && env.DB) publicCaches.delete(env.DB);
 
     try {
       // The dedicated proxy worker has been unreliable at the workers.dev edge;
@@ -3940,7 +3970,9 @@ export default {
           ? await handleEditComment(request, env, commentId)
           : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "GET" && url.pathname === "/board") {
-        res = await handleGetBoard(request, env);
+        res = request.headers.has("Authorization")
+          ? await handleGetBoard(request, env)
+          : await cachedPublic(request, env, () => handleGetBoard(request, env));
       } else if (request.method === "POST" && url.pathname === "/announcements") {
         res = await handlePostAnnouncement(request, env);
       } else if (url.pathname.startsWith("/announcements/") && url.pathname.endsWith("/vote") && request.method === "POST") {
@@ -3986,7 +4018,7 @@ export default {
       } else if (request.method === "GET" && url.pathname === "/submissions/mine") {
         res = await handleMySubmissions(request, env);
       } else if (request.method === "GET" && url.pathname === "/submissions/public") {
-        res = await handlePublicSubmissions(request, env);
+        res = await cachedPublic(request, env, () => handlePublicSubmissions(request, env));
       } else if (url.pathname.startsWith("/submissions/")) {
         const parts = url.pathname.split("/").filter(Boolean); // [submissions, :id, ...]
         const sid = safeId(parts[1] || "");
