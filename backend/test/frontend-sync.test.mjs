@@ -1368,9 +1368,9 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("Read in Inkroll"), "external results no longer advertise direct off-site reading as the primary action");
   assert.ok(proxy.includes("data.requiresPurchase === true"), "EZManga paid chapters are never exposed through the public reader proxy");
   assert.ok(app.includes('u.hostname!==imageHost'), "frontend reader validates provider CDN hosts before image proxying");
-  for (const route of ["/mangafreak/chapter", "/flame/chapter/", "/ezmanga/series/"]) {
-    assert.ok(proxy.includes(route), "provider chapter extraction route exists: " + route);
-  }
+  assert.ok(proxy.includes('u.pathname === "/mangafreak/chapter"'), "MangaFreak chapter extraction route exists");
+  assert.ok(proxy.includes("flameChapterMatch"), "Flame Comics chapter extraction route exists");
+  assert.ok(proxy.includes("ezChapterMatch"), "EZManga chapter extraction route exists");
   for (const host of ["images.mangafreak.me", "cdn.flamecomics.xyz", "media.ezmanga.org"]) {
     assert.ok(proxy.includes(host), "provider image host is allowlisted: " + host);
   }
