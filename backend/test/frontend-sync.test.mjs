@@ -1360,6 +1360,21 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&"+ratingQuery())'), "MangaDex is searched directly");
   assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
   assert.ok(app.includes('"MangaFreak",["ww3.mangafreak.me","mangafreak.me"]'), "MangaFreak search accepts its actual ww3 host");
+  assert.ok(app.includes("async function providerReader(mid,cid,source)"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
+  assert.ok(app.includes('await providerReader(mid,cid,sourceHint)'), "reader route dispatches provider chapter IDs internally");
+  assert.ok(app.includes('base+"/"+rdr.src'), "previous/next chapter navigation preserves the provider route");
+  assert.ok(app.includes('data-global-title="'), "external catalog cards are converted to internal Inkroll search actions");
+  assert.ok(app.includes("async function openGlobalSearchResult(title,source)"), "catalog search results resolve to an internal series entry");
+  assert.ok(app.includes("Read in Inkroll"), "external results no longer advertise direct off-site reading as the primary action");
+  assert.ok(proxy.includes("data.requiresPurchase === true"), "EZManga paid chapters are never exposed through the public reader proxy");
+  assert.ok(app.includes('u.hostname!==imageHost'), "frontend reader validates provider CDN hosts before image proxying");
+  assert.ok(proxy.includes('u.pathname === "/mangafreak/chapter"'), "MangaFreak chapter extraction route exists");
+  assert.ok(proxy.includes("flameChapterMatch"), "Flame Comics chapter extraction route exists");
+  assert.ok(proxy.includes("ezChapterMatch"), "EZManga chapter extraction route exists");
+  for (const host of ["images.mangafreak.me", "cdn.flamecomics.xyz", "media.ezmanga.org"]) {
+    assert.ok(proxy.includes(host), "provider image host is allowlisted: " + host);
+  }
+
   assert.equal((proxy.match(/res\.text\(\)\.match\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
   assert.ok(proxy.includes("(await res.text()).match("), "HTML parsers consume resolved response text");
 });
