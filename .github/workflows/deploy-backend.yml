@@ -89,7 +89,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: backend
-          command: d1 execute itzmangalol-db --remote --file=./schema.sql
+          command: d1 execute itzmangalol-db --config wrangler.toml --remote --file=./schema.sql
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v4
@@ -97,4 +97,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: backend
-          command: deploy
+          # --config is required: without it wrangler finds ../wrangler.jsonc
+          # and deploys the website instead of the API.
+          command: deploy --config wrangler.toml

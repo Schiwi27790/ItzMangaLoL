@@ -4,6 +4,9 @@
 name = "itzmangalol-api"
 main = "src/index.js"
 compatibility_date = "2026-03-01"
+# Second address for the API. workers_dev keeps the old one working.
+workers_dev = true
+routes = [{ pattern = "api.itzmangalol.online", custom_domain = true }]
 
 # Set this to your real Google OAuth Web client ID (same one used by the frontend).
 [vars]
