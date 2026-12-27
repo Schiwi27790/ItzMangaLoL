@@ -4092,9 +4092,10 @@ function trustedSearchHref(value,hosts){
 }
 function sourceSearchCover(x,source){
   const raw=x&&(x.cover||x.coverUrl||x.cover_url||x.coverImage||x.thumbnail||x.poster||x.image||x.imageUrl||x.image_url||x.posterUrl||x.poster_url);
-  if(typeof raw!=="string"||!raw.trim())return "";
+  const value=typeof raw==="string"?raw:(raw&&typeof raw==="object"?(raw.large||raw.original||raw.url||raw.src||raw.medium||""):"");
+  if(typeof value!=="string"||!value.trim())return "";
   const hosts=({Asura:["cdn.asurascans.com"],EZManga:["media.ezmanga.org"],MangaFreak:["images.mangafreak.me"],"Flame Comics":["cdn.flamecomics.xyz"]})[source]||[];
-  const url=trustedSearchHref(raw,hosts);
+  const url=trustedSearchHref(value,hosts);
   return url?API_FALLBACK+"/img?u="+encodeURIComponent(url):"";
 }
 function sourceSearchRows(items,source,hosts){
@@ -4141,7 +4142,7 @@ async function allSourceSearchSection(q){
   if(!cached||Date.now()-cached.at>180000){
     const encoded=encodeURIComponent(query);
     const tasks=[
-      ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy"}:null}).filter(Boolean)}],
+      ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy",cover:czCoverImg(x&&x.cover)}:null}).filter(Boolean)}],
       ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",cover}:null}).filter(Boolean)}],
       ["Asura",async()=>{const r=await api("/asura/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||(x.slug?("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug))):"")})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"])}],
       ["EZManga",async()=>{const r=await api("/ezmanga/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"])}],
@@ -4153,7 +4154,7 @@ async function allSourceSearchSection(q){
       ["Comix.li",async()=>{const r=await api("/cli/search?q="+encoded);return sourceSearchRows(r&&r.items,"Comix.li",["comix.li"])}],
       ["Comix.st",async()=>{const r=await api("/cst/search?q="+encoded);return sourceSearchRows(r&&r.items,"Comix.st",["comix.st"])}],
       ["Dynasty Scans",async()=>{const r=await api("/dc/search?q="+encoded);return sourceSearchRows(r&&r.items,"Dynasty Scans",["dynasty-scans.com"])}],
-      ["Kitsu",async()=>{const rows=await kitsuSearch(query,12);return (Array.isArray(rows)?rows:[]).slice(0,8).map(x=>{const id=safeId(x&&x.id),title=safeText(x&&(x.canonical||x.en)||"",160),url=id?"https://kitsu.io/manga/"+encodeURIComponent(id):"";return title&&url?{title,url,source:"Kitsu"}:null}).filter(Boolean)}]
+      ["Kitsu",async()=>{const rows=await kitsuSearch(query,12);return (Array.isArray(rows)?rows:[]).slice(0,8).map(x=>{const id=safeId(x&&x.id),title=safeText(x&&(x.canonical||x.en)||"",160),url=id?"https://kitsu.io/manga/"+encodeURIComponent(id):"",cover=x&&x.posterImage&&(x.posterImage.large||x.posterImage.original||x.posterImage.small)||"";return title&&url?{title,url,source:"Kitsu",cover}:null}).filter(Boolean)}]
     ];
     const pending=await Promise.allSettled(tasks.map(async([name,run])=>({name,items:await run()})));
     const items=[],failed=[];
