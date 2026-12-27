@@ -1366,6 +1366,8 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('data-global-title="'), "external catalog cards are converted to internal Inkroll search actions");
   assert.ok(app.includes("async function openGlobalSearchResult(title,source)"), "catalog search results resolve to an internal series entry");
   assert.ok(app.includes("Read in Inkroll"), "external results no longer advertise direct off-site reading as the primary action");
+  assert.ok(proxy.includes("data.requiresPurchase === true"), "EZManga paid chapters are never exposed through the public reader proxy");
+  assert.ok(app.includes('u.hostname!==imageHost'), "frontend reader validates provider CDN hosts before image proxying");
   for (const route of ["/mangafreak/chapter", "/flame/chapter/", "/ezmanga/series/"]) {
     assert.ok(proxy.includes(route), "provider chapter extraction route exists: " + route);
   }
