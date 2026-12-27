@@ -1073,6 +1073,25 @@ a.bd-msg-name:hover{text-decoration:underline}
 .spotlight-tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--acc)}
 @media(min-width:640px){.spotlight-in{grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:28px;padding:28px}}
 @media(max-width:480px){.spotlight-in{grid-template-columns:92px minmax(0,1fr);gap:14px;padding:14px}.spotlight-actions{gap:6px}.spotlight-actions .btn{padding:10px}}
+/* Home top: featured series and support/follow as two boxes side by side. */
+.topsplit{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin:0 0 30px}
+.topsplit .spotlight{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+.topside{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--paper)}
+.topside>strong{font:800 13px/1.2 var(--display);text-align:center}
+.topside .bmc-btn,.topside .social-follow{flex:none;width:100%;min-width:0;min-height:40px;margin:0;padding:8px;justify-content:center;font-size:12px;text-align:center}
+@media(max-width:480px){.topside .bmc-btn{white-space:normal;line-height:1.3}.topside .bmc-btn svg{display:none}}
+@media(min-width:900px){.topsplit{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}}
+@media(max-width:640px){
+  .topsplit .spotlight-in{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:10px;padding:12px}
+  .topsplit .spotlight-art{width:96px}
+  .topsplit .spotlight-meta,.topsplit .spotlight-desc{display:none}
+  .topsplit .spotlight-info{width:100%}
+  .topsplit .spotlight-info h2{font-size:16px}
+  .topsplit .spotlight-actions,.topsplit .spotlight-info.no-desc .spotlight-actions{flex-direction:column;margin-top:10px}
+  .topsplit .spotlight-actions .btn{width:100%;justify-content:center}
+  .topsplit .spotlight-tabs{justify-content:center;padding:0 6px 6px}
+  .topsplit .spotlight-tabs button{min-width:36px}
+}
 
 /* ---- Genre underline tabs ---- */
 .genre-row{gap:18px;padding:0 36px 0 0;margin-bottom:16px;border-bottom:1px solid var(--line);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
@@ -3879,7 +3898,13 @@ function spotlightHTML(list){
     </div>`;
   }).join("");
   const tabs=items.length>1?`<div class="spotlight-tabs" role="group" aria-label="Spotlight picks">${items.map((x,i)=>`<button type="button" data-spot="${i}" aria-pressed="${!i}" aria-label="Show ${esc(x.t)}">0${i+1}</button>`).join("")}</div>`:"";
-  return `<section class="spotlight" aria-label="Featured spotlight">${slides}${tabs}</section>`;
+  return `<div class="topsplit"><section class="spotlight" aria-label="Featured spotlight">${slides}${tabs}</section>${supportBoxHTML()}</div>`;
+}
+// Second top box. Copies the footer's buttons so each link is defined once.
+function supportBoxHTML(){
+  const coffee=document.querySelector("#siteFooter .bmc-btn"),links=document.querySelector("#siteFooter .footsocial-links");
+  if(!coffee||!links)return "";
+  return `<aside class="topside" aria-label="Support and follow"><strong>Support &amp; follow</strong>${coffee.outerHTML||""}${links.innerHTML||""}</aside>`;
 }
 function bindSpotlight(){
   const btns=app.querySelectorAll("[data-spot]");
