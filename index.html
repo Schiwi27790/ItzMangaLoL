@@ -4086,7 +4086,7 @@ function trustedSearchHref(value,hosts){
   try{
     const u=new URL(String(value||""));
     const h=u.hostname.toLowerCase().replace(/^www\./,"");
-    if(u.protocol!=="https:"||!hosts.some(x=>h===x||h.endsWith("."+x)))return "";
+    if(u.protocol!=="https:"||!hosts.includes(h))return "";
     return u.href;
   }catch(e){return ""}
 }
@@ -4127,11 +4127,11 @@ async function allSourceSearchSection(q){
       }],
       ["Asura",async()=>{
         const r=await api("/asura/search?q="+encoded);
-        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug||"")))})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"]);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||(x.slug?("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug))):"")})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"]);
       }],
       ["EZManga",async()=>{
         const r=await api("/ezmanga/search?q="+encoded);
-        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:"https://ezmanga.org/series/"+encodeURIComponent(String(x.slug||""))})),"EZManga",["ezmanga.org"]);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"]);
       }],
       ["MangaFreak",async()=>{
         const r=await api("/mangafreak/search?q="+encoded);
@@ -4139,7 +4139,7 @@ async function allSourceSearchSection(q){
       }],
       ["Flame Comics",async()=>{
         const r=await api("/flame/search?q="+encoded);
-        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:"https://flamecomics.xyz/series/"+encodeURIComponent(String(x.id||""))})),"Flame Comics",["flamecomics.xyz"]);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.id?("https://flamecomics.xyz/series/"+encodeURIComponent(String(x.id))):""})),"Flame Comics",["flamecomics.xyz"]);
       }],
       ["WeebCentral",async()=>{
         const r=await api("/wc/search?q="+encoded);
