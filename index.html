@@ -4097,6 +4097,24 @@ function sourceSearchRows(items,source,hosts){
     return title&&url?{title,url,source}:null;
   }).filter(Boolean);
 }
+async function openGlobalSearchResult(title,source){
+  const q=safeText(title,120);if(q.length<2)return;
+  try{
+    const query='query($search:String){Page(perPage:12){media(search:$search,type:MANGA'+alRatingArgs()+'){id title{english romaji native} synonyms}}}';
+    const data=await al(query,{search:q},{maxWait:3500,retries:1});
+    const rows=data&&data.Page&&Array.isArray(data.Page.media)?data.Page.media:[];
+    const norm=v=>nrmT(v);
+    const wanted=norm(q);
+    const exact=rows.find(m=>{
+      if(!m||!safeAl(m.id)||!alMediaAllowed(m))return false;
+      const t=m.title||{},names=[t.english,t.romaji,t.native,...(Array.isArray(m.synonyms)?m.synonyms:[])];
+      return names.some(v=>norm(v)===wanted);
+    });
+    if(exact){location.hash=seriesHash(safeAl(exact.id));return}
+    toast("This title has no exact AniList match yet, so Inkroll cannot open its series page.");
+  }catch(e){toast("Couldn't match this title to an Inkroll series page.")}
+}
+
 async function allSourceSearchSection(q){
   const query=safeText(String(q||"").trim(),120);
   if(query.length<2)return;
@@ -4131,8 +4149,9 @@ async function allSourceSearchSection(q){
   if(!root.isConnected||browse.q!==query)return;
   const items=cached.items||[],seen=new Set();
   const unique=items.filter(x=>{const key=String(x.source||"")+"|"+String(x.url||"").toLowerCase();if(seen.has(key))return false;seen.add(key);return true});
-  const cards=unique.map(x=>'<a class="srcitem" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="srcname">'+esc(x.title)+'</span><span class="srcmeta">Other sources: '+esc(x.source)+' ↗</span></a>').join("");
+  const cards=unique.map(x=>'<a class="srcitem" href="#/" data-global-title="'+esc(x.title)+'" data-global-source="'+esc(x.source)+'"><span class="srcname">'+esc(x.title)+'</span><span class="srcmeta">Other sources: '+esc(x.source)+' · Read in Inkroll</span></a>').join("");
   if(cards)grid.insertAdjacentHTML("beforeend",cards);
+  grid.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openGlobalSearchResult(el.dataset.globalTitle,el.dataset.globalSource)})});
   if(status){status.innerHTML=(browse.items.length||unique.length)?(cached.failed&&cached.failed.length?"Some sources could not be reached: "+esc(cached.failed.join(", "))+".":""):"No matches found. Try another title or spelling.";if(!status.textContent.trim())status.remove()}
 }
 
