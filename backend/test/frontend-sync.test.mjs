@@ -1363,7 +1363,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("const primaryNames=new Set((browse.items||[]).map(m=>nrmT(titleOf(m)))"), "provider results are checked against primary AniList results");
   assert.ok(app.includes("if(!key||primaryNames.has(key)||seen.has(key))continue;"), "duplicate titles across AniList and provider catalogs are suppressed");
   assert.ok(app.includes("function sourceSearchCover(x,source)"), "provider search results retain verified cover-image metadata");
-  assert.ok(app.includes("globalSearchTitle: x.title")===false, "provider cards are rendered through the shared poster-card component");
+  assert.ok(app.includes("globalSearchTitle:x.title,globalSearchSource:x.source"), "provider search uses the shared poster-card component");
   assert.ok(!app.includes("All source catalogs"), "provider results are not split into a separate catalog section");
   assert.ok(app.includes('if(browse.q){ allSourceSearchSection(browse.q); }'), "search launches one unified aggregator, not separate source sections");
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
