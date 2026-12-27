@@ -4026,7 +4026,7 @@ async function home(reset=true){
     if(!browse.q&&!isMainHome){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
     bindSpotlight();
-    if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); }
+    if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); allSourceSearchSection(browse.q); }
   }catch(e){fail(e)}
 }
 async function czSearchSection(q){
@@ -4067,6 +4067,124 @@ async function communitySearchSection(q){
     sec.hidden=false;
     const g=sec.querySelector("#commgrid"); if(g) g.innerHTML=cards.join("");
   }catch(e){}
+}
+
+
+// ---- Cross-provider catalog search ----
+// AniList remains the primary metadata catalog; this supplements it with every
+// connected chapter-provider catalog so titles absent from AniList are still
+// discoverable. Provider results open their own series pages when no native
+// ItzMangaLoL series mapping exists.
+const allSourceSearchCache=new Map();
+function trustedSearchHref(value,hosts){
+  try{
+    const u=new URL(String(value||""));
+    const h=u.hostname.toLowerCase().replace(/^www\./,"");
+    if(u.protocol!=="https:"||!hosts.some(x=>h===x||h.endsWith("."+x)))return "";
+    return u.href;
+  }catch(e){return ""}
+}
+function sourceSearchRows(items,source,hosts){
+  return (Array.isArray(items)?items:[]).slice(0,8).map(x=>{
+    if(!x||typeof x!=="object")return null;
+    const title=safeText(x.title||x.name||x.canonical||x.en||"",160);
+    const url=trustedSearchHref(x.url||x.seriesUrl||"",hosts);
+    return title&&url?{title,url,source}:null;
+  }).filter(Boolean);
+}
+async function allSourceSearchSection(q){
+  const query=safeText(String(q||"").trim(),120);
+  if(query.length<2)return;
+  const sec=document.createElement("section");
+  sec.className="section";sec.id="allsrcsec";
+  sec.innerHTML='<div class="sechead"><div><h2 class="sec-title">All source catalogs</h2><p class="sec-sub">Searching connected manga and manhwa providers…</p></div></div><div class="smsg"><span class="spinner"></span>Searching all sources…</div>';
+  const exp=app.querySelector("[data-explore]");
+  const comm=document.getElementById("commsec");
+  const cz=document.getElementById("czsec");
+  const anchor=(comm&&comm.parentNode)?comm:((cz&&cz.parentNode)?cz:exp);
+  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(sec,anchor.nextSibling);
+  else app.appendChild(sec);
+
+  const cacheKey=contentScopeKey()+"|"+query.toLowerCase();
+  let cached=allSourceSearchCache.get(cacheKey);
+  if(!cached||Date.now()-cached.at>180000){
+    const encoded=encodeURIComponent(query);
+    const tasks=[
+      ["MangaDex",async()=>{
+        const r=await api("/manga?limit=12&title="+encoded+"&"+ratingQuery());
+        return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{
+          const a=x&&x.attributes||{},t=a.title||{};
+          const title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160);
+          const id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"";
+          return title&&url?{title,url,source:"MangaDex"}:null;
+        }).filter(Boolean);
+      }],
+      ["Asura",async()=>{
+        const r=await api("/asura/search?q="+encoded);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug||"")))})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"]);
+      }],
+      ["EZManga",async()=>{
+        const r=await api("/ezmanga/search?q="+encoded);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:"https://ezmanga.org/series/"+encodeURIComponent(String(x.slug||""))})),"EZManga",["ezmanga.org"]);
+      }],
+      ["MangaFreak",async()=>{
+        const r=await api("/mangafreak/search?q="+encoded);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://ww3.mangafreak.me"+String(x.path||""))})),"MangaFreak",["mangafreak.me"]);
+      }],
+      ["Flame Comics",async()=>{
+        const r=await api("/flame/search?q="+encoded);
+        return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:"https://flamecomics.xyz/series/"+encodeURIComponent(String(x.id||""))})),"Flame Comics",["flamecomics.xyz"]);
+      }],
+      ["WeebCentral",async()=>{
+        const r=await api("/wc/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"WeebCentral",["weebcentral.com"]);
+      }],
+      ["Comix.ws",async()=>{
+        const r=await api("/cws/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"Comix.ws",["comix.ws"]);
+      }],
+      ["MangaKC",async()=>{
+        const r=await api("/mc/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"MangaKC",["mangakc.net"]);
+      }],
+      ["Comix.li",async()=>{
+        const r=await api("/cli/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"Comix.li",["comix.li"]);
+      }],
+      ["Comix.st",async()=>{
+        const r=await api("/cst/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"Comix.st",["comix.st"]);
+      }],
+      ["Kitsu",async()=>{
+        const rows=await kitsuSearch(query,12);
+        return (Array.isArray(rows)?rows:[]).slice(0,8).map(x=>{
+          const id=safeId(x&&x.id),title=safeText(x&&(x.canonical||x.en)||"",160);
+          const url=id?"https://kitsu.io/manga/"+encodeURIComponent(id):"";
+          return title&&url?{title,url,source:"Kitsu"}:null;
+        }).filter(Boolean);
+      }]
+    ];
+    const pending=await Promise.allSettled(tasks.map(async([name,run])=>({name,items:await run()})));
+    const groups=[],failed=[];
+    for(let i=0;i<pending.length;i++){
+      const result=pending[i];
+      if(result.status==="rejected"){failed.push(tasks[i][0]);continue}
+      const items=result.value.items;
+      if(items.length)groups.push({name:result.value.name,items});
+    }
+    cached={at:Date.now(),groups,failed};
+    allSourceSearchCache.set(cacheKey,cached);
+    if(allSourceSearchCache.size>30)allSourceSearchCache.delete(allSourceSearchCache.keys().next().value);
+  }
+  if(!sec.isConnected||browse.q!==query)return;
+  const groups=cached.groups||[];
+  if(!groups.length){
+    sec.innerHTML='<div class="sechead"><div><h2 class="sec-title">All source catalogs</h2><p class="sec-sub">No additional matches found outside the main catalog.</p></div></div><div class="smsg">'+(cached.failed&&cached.failed.length?'Some providers were unavailable during this search.':'Try another title or spelling.')+'</div>';
+    return;
+  }
+  sec.innerHTML='<div class="sechead"><div><h2 class="sec-title">All source catalogs</h2><p class="sec-sub">Additional matches from connected providers</p></div></div>'+
+    groups.map(g=>'<div class="source-search-group"><h3 class="sec-sub">'+esc(g.name)+' · '+g.items.length+' results</h3><div class="grid">'+g.items.map(x=>'<a class="srcitem" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="srcname">'+esc(x.title)+'</span><span class="srcmeta">Open on '+esc(g.name)+' ↗</span></a>').join("")+'</div></div>').join("")+
+    (cached.failed&&cached.failed.length?'<p class="smsg">Some providers could not be reached: '+esc(cached.failed.join(", "))+'. Other results are still shown.</p>':"");
 }
 
 // ---- Saved / history ----
