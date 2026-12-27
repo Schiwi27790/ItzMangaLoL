@@ -35,6 +35,12 @@ function isProxyRequest(u) {
     pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
+test("provider reader uses the configured image proxy base URL", () => {
+  const app = extractMainScript();
+  assert.ok(app.includes('return API_FALLBACK+"/img?u="+encodeURIComponent(u.href)'), "provider chapter images use the configured API fallback");
+  assert.ok(!app.includes('return API_BASE+"/img?u="+encodeURIComponent(u.href)'), "provider reader does not reference an undefined API_BASE");
+});
+
 test("reader exposes a validated original-source chapter link", () => {
   const app = extractMainScript();
   const html = readFileSync(INDEX_HTML, "utf8");

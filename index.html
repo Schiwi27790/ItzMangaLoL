@@ -5148,7 +5148,7 @@ async function providerReader(mid,cid,source){
     if(!result||result.ok===false)throw new Error(safeText(result&&result.error||"Source chapter unavailable",160));
     const imageHost=source==="asura"?"cdn.asurascans.com":source==="ezmanga"?"media.ezmanga.org":source==="mangafreak"?"images.mangafreak.me":"cdn.flamecomics.xyz";
     const pages=rawPages.slice(0,300).map(raw=>{
-      try{const u=new URL(String(raw||""));if(u.protocol!=="https:"||u.hostname!==imageHost)return "";return API_BASE+"/img?u="+encodeURIComponent(u.href)}catch(e){return ""}
+      try{const u=new URL(String(raw||""));if(u.protocol!=="https:"||u.hostname!==imageHost)return "";return API_FALLBACK+"/img?u="+encodeURIComponent(u.href)}catch(e){return ""}
     }).filter(Boolean);
     if(!pages.length)throw new Error("No readable pages were returned by "+source);
     const meta=cachedMedia(mid)||favAsMedia(st.fav[mid]||{}),title=safeText(titleOf(meta)||st.fav[mid]?.t||"Manga",160);
