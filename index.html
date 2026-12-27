@@ -4163,12 +4163,15 @@ async function allSourceSearchSection(q){
   }
   if(!root.isConnected||browse.q!==query)return;
   const primaryNames=new Set((browse.items||[]).map(m=>nrmT(titleOf(m))).filter(Boolean));
-  const seen=new Set(),unique=[];
+  const byTitle=new Map();
   for(const item of cached.items||[]){
     const key=nrmT(item.title);
-    if(!key||primaryNames.has(key)||seen.has(key))continue;
-    seen.add(key);unique.push(item);
+    if(!key||primaryNames.has(key))continue;
+    const existing=byTitle.get(key);
+    if(existing){if(!existing.cover&&item.cover)existing.cover=item.cover;continue}
+    byTitle.set(key,{...item});
   }
+  const unique=[...byTitle.values()];
   const cards=unique.map((x,i)=>{
     const sourceKey=({Comizy:"cz",MangaDex:"md",Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",WeebCentral:"wc","Comix.ws":"cws",MangaKC:"mc","Comix.li":"cli","Comix.st":"cst","Dynasty Scans":"dc",Kitsu:"kitsu"})[x.source]||"src";
     const sid=("gs-"+sourceKey+"-"+nrmT(x.title).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)).slice(0,72);
