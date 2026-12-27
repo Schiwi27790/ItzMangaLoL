@@ -27,6 +27,8 @@ function isProxyRequest(u) {
     pathname.startsWith("/at-home/") ||
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
+    pathname.startsWith("/dc/") || pathname.startsWith("/mc/") ||
+    pathname.startsWith("/cws/") || pathname.startsWith("/cli/") || pathname.startsWith("/cst/") ||
     pathname.startsWith("/latest/") ||
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") ||
     pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/") ||
@@ -1333,4 +1335,24 @@ test("a failed MangaDex page falls back to uploads, then the proxy, then stops",
   assert.equal(next(first, 1), "https://api.example/img?u=" + encodeURIComponent(first));
   assert.equal(next("https://api.example/img?u=x", 2), "");
   assert.equal(next("https://evil.example/data/abc/p1.jpg", 0), "");
+});
+
+
+test("global search covers connected catalogs and their proxy routes", () => {
+  const app = extractMainScript();
+  const html = readFileSync(INDEX_HTML, "utf8");
+  const backend = readFileSync(path.resolve(__dirname, "../src/index.js"), "utf8");
+  const proxy = readFileSync(path.resolve(__dirname, "../../proxy/worker.js"), "utf8");
+  for (const route of ["/asura/search", "/ezmanga/search", "/mangafreak/search", "/flame/search", "/wc/search", "/dc/search", "/mc/search", "/cws/search", "/cli/search", "/cst/search"]) {
+    assert.ok(app.includes(route), "global search calls " + route);
+    assert.equal(isProxyRequest(API_BASE + route), true, route + " is recognized by the test proxy router");
+    const prefix = route.split("/")[1];
+    assert.ok(backend.includes('pathname.startsWith("/' + prefix + '/")'), route + " is forwarded by the API worker");
+    assert.ok(proxy.includes('u.pathname === "' + route + '"'), route + " has a proxy handler");
+  }
+  assert.ok(app.includes('async function allSourceSearchSection(q)'), "global source aggregator exists");
+  assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&"+ratingQuery())'), "MangaDex is searched directly");
+  assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
+  assert.equal((proxy.match(/res\\.text\\(\\)\\.match\\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
+  assert.ok(proxy.includes("(await res.text()).match("), "HTML parsers consume resolved response text");
 });
