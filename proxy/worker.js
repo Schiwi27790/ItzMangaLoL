@@ -60,7 +60,7 @@ function isCzImageHost(host) {
 }
 
 function isAllowedImageHost(host) {
-  return host === "cdn.asurascans.com" || isCzImageHost(host);
+  return ["cdn.asurascans.com", "media.ezmanga.org", "images.mangafreak.me", "cdn.flamecomics.xyz"].includes(host) || isCzImageHost(host);
 }
 
 function czImageUrl(raw) {
