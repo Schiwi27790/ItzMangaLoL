@@ -3898,6 +3898,8 @@ function isProxyPath(pathname) {
     pathname.startsWith("/at-home/") ||
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
+    pathname.startsWith("/dc/") || pathname.startsWith("/mc/") ||
+    pathname.startsWith("/cws/") || pathname.startsWith("/cli/") || pathname.startsWith("/cst/") ||
     pathname.startsWith("/latest/") ||
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/") || pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
