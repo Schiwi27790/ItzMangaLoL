@@ -1349,7 +1349,7 @@ async function handleUpdatesGet(request, env) {
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const cacheParts = String(r.al_id || "").split("|");
       const alKey = cacheParts[0];
-      const source = cacheParts.length >= 3 && ["cz","wc","dc","mc","md","clw","cli","clst"].includes(cacheParts[1]) ? cacheParts[1] : "md";
+      const source = cacheParts.length >= 3 && ["cz","wc","dc","mc","md","clw","cli","clst","rr","ww","wn"].includes(cacheParts[1]) ? cacheParts[1] : "md";
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
@@ -1566,6 +1566,11 @@ async function handlePostRequest(request, env) {
   const notes = safeText(body && body.notes, MAX_REQUEST_NOTES).trim();
   if (!name) return json({ ok: false, error: "Missing name" }, 400);
   await ensureRequestsTable(env);
+  await ensureSubmissionsTables(env); // provides the rate limit table
+  const ip = safeText(request.headers.get("CF-Connecting-IP") || "anon", 80);
+  // Fail open: a broken limiter must not block real readers.
+    const rl = await rateLimit(env, "request:" + ip, 10, 60 * 1000).catch(() => ({ ok: true }));
+  if (!rl.ok) return json({ ok: false, error: "Too many requests. Try again in a minute." }, 429);
   const id = makeToken();
   await env.DB.prepare(
     `INSERT INTO requests (id, name, chapters, notes, status, created_at) VALUES (?, ?, ?, ?, 'new', ?)`
@@ -2167,8 +2172,8 @@ async function handlePublicSubmissions(request, env) {
   const sort = safeEnum(url.searchParams.get("sort") || "updated", ["updated","new","title"], "updated");
   // enforce content filter server-side (query), default safe+suggestive
   const allowed = new Set(normalizeRatingList(url.searchParams.get("ratings")));
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 60), 1), 100);
-  const offset = Math.min(Math.max(Number(url.searchParams.get("offset") || 0), 0), 5000);
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 60, 1), 100);
+  const offset = Math.min(Math.max(Number(url.searchParams.get("offset")) || 0, 0), 5000);
 
   let sql = `SELECT s.*, (SELECT COUNT(*) FROM sub_chapters c WHERE c.submission_id=s.id AND c.status='approved') AS chapter_count
              FROM submissions s WHERE s.status='approved'`;
@@ -2327,7 +2332,7 @@ async function handleGetComments(request, env) {
   const url = new URL(request.url);
   const alId = safeSeriesKey(url.searchParams.get("alId"));
   const chapterId = safeText(url.searchParams.get("chapterId"), 64);
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || DEFAULT_COMMENT_LIMIT), 1), 100);
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || DEFAULT_COMMENT_LIMIT, 1), 100);
   const before = safeText(url.searchParams.get("before"), 64);
   const parentId = safeText(url.searchParams.get("parentId"), 100);
   const includeReplies = url.searchParams.get("includeReplies") === "1";
@@ -2509,6 +2514,11 @@ async function handlePostComment(request, env) {
   }
 
   if (isAnonymous) {
+    // Spam guard: each comment costs database writes from the daily free quota.
+    const ip = safeText(request.headers.get("CF-Connecting-IP") || "anon", 80);
+    // Fail open: a broken limiter must not block real readers.
+    const rl = await rateLimit(env, "comment:" + ip, 10, 60 * 1000).catch(() => ({ ok: true }));
+    if (!rl.ok) return json({ ok: false, error: "Too many comments. Try again in a minute." }, 429);
     // Anonymous comment: generate delete token, store it in localStorage on frontend, return token once
     const deleteToken = makeToken();
 
@@ -3619,6 +3629,8 @@ async function ensureBoardTables(env) {
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_chat_votes_message ON chat_votes(message_id)").run();
   // Existing deployments created chat_messages before deleted_at existed.
   try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN deleted_at INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  // Same for parent_id: without it, loading the board and sending chat fail.
+  try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN parent_id TEXT DEFAULT NULL").run(); } catch {}
   boardTablesReady = true;
 }
 

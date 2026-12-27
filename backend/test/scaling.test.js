@@ -67,3 +67,12 @@ test("another isolate reuses the shared edge cache", async (t) => {
   assert.equal((await res.json()).ok, true);
   assert.equal(second.stats.queries, 0);
 });
+
+test("anonymous comments and series requests are rate limited", async () => {
+  const { env } = setup();
+  const post = (path, body) => worker.fetch(new Request("https://api.test" + path, { method: "POST", body: JSON.stringify(body) }), env);
+  for (const [path, body] of [["/comments", { alId: "1", body: "hi" }], ["/requests", { name: "x" }]]) {
+    for (let i = 0; i < 10; i++) assert.equal((await post(path, body)).status, 201);
+    assert.equal((await post(path, body)).status, 429);
+  }
+});
