@@ -2014,7 +2014,8 @@ function savedCard(id,x,kind,resume,idx=-1){
   const left=isHist?"Reading":(ch?status:"");
   const right=isHist?agoMs(x.at):"";
   const cid=safeId(x.cid);
-  const href=(isHist&&resume&&cid)?`#/r/${encodeURIComponent(sid)}/${encodeURIComponent(cid)}`:`#/m/${encodeURIComponent(sid)}`;
+  const source=isHist&&["asura","ezmanga","mangafreak","flame","cz","md"].includes(String(x.src||""))?String(x.src):"";
+  const href=(isHist&&resume&&cid)?`#/r/${encodeURIComponent(sid)}/${encodeURIComponent(cid)}${source?"/"+source:""}`:`#/m/${encodeURIComponent(sid)}`;
   return posterCard({href,id:sid,t,cover,badge,ch,left,right,idx});
 }
 function railHTML(kind,ids){
@@ -5169,7 +5170,7 @@ async function providerReader(mid,cid,source){
       const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
       const keyCh=label&&label!=="?"?chKey(label):"";
       const cover=meta&&meta.coverImage&&(meta.coverImage.extraLarge||meta.coverImage.large||meta.coverImage.medium);
-      Object.assign(h,{t:title,cover:safeImg(cover,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:keyCh?[...new Set([...doneCh,keyCh])].slice(-500):doneCh});
+      Object.assign(h,{t:title,cover:safeImg(cover,""),ch:label||safeText(h.ch||"?",20),cid,src:source,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:keyCh?[...new Set([...doneCh,keyCh])].slice(-500):doneCh});
       st.hist[mid]=h;st.lastSeen=st.lastSeen||{};st.lastSeen[mid]={cid,ch:label||safeText(h.ch||"?",20),at:Date.now()};
       rememberChapterForRail(mid,label||safeText(h.ch||"?",20),cid,c.at||"",source);save();
     }
