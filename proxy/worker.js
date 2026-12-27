@@ -81,6 +81,30 @@ function jsonResponse(data, status, cors, extra) {
   return new Response(JSON.stringify(data), { status, headers: h });
 }
 
+function extractProviderChapterPages(html, host, pathCheck, limit = 1000) {
+  const source = String(html || ""), candidates = [];
+  const attrRe = /(?:src|data-src|data-lazy-src|data-original|href)\s*=\s*["']([^"'<>]+)["']/gi;
+  let match;
+  while ((match = attrRe.exec(source))) candidates.push(match[1]);
+  const urlRe = /https?:\/\/[^"'\s<>\\]+/gi;
+  while ((match = urlRe.exec(source))) candidates.push(match[0].replace(/&amp;/g, "&"));
+  const seen = new Set(), pages = [];
+  for (const raw of candidates) {
+    let url;
+    try { url = new URL(htmlDecode(raw), "https://" + host + "/"); } catch (e) { continue; }
+    if (url.protocol !== "https:" || url.hostname !== host || !pathCheck(url)) continue;
+    if (!/\.(?:avif|jpe?g|png|webp)$/i.test(url.pathname) || seen.has(url.href)) continue;
+    seen.add(url.href); pages.push(url.href);
+    if (pages.length >= limit) break;
+  }
+  return pages;
+}
+async function providerChapterHtml(target, host, referer) {
+  const res = await fetchUpstream(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml", "Referer": referer }, signal: AbortSignal.timeout(18000) }, { allowUrl: exactHostAllowlist(host) });
+  if (!res.ok || !/^text\/html(?:;|$)/i.test(String(res.headers.get("Content-Type") || ""))) throw new Error("chapter page unavailable");
+  return readBytesLimited(res, 5000000);
+}
+
 function extractNextData(html) {
   const marker = 'id="__NEXT_DATA__"';
   const i = html.indexOf(marker);
@@ -336,7 +360,8 @@ export async function handleProxy(req) {
       const mdHost = imgHost.endsWith(".mangadex.network") || imgHost.endsWith(".mangadex.org");
       const czHost = isCzImageHost(imgHost) || imgHost === "rx.comizy.io";
       const wcHost = imgHost === "temp.compsci88.com";
-      if (t.protocol !== "https:" || (!mdHost && !czHost && !wcHost)) {
+      const providerHost = ["cdn.asurascans.com", "media.ezmanga.org", "images.mangafreak.me", "cdn.flamecomics.xyz"].includes(imgHost);
+      if (t.protocol !== "https:" || (!mdHost && !czHost && !wcHost && !providerHost)) {
         return new Response("bad host", { status: 400, headers: cors });
       }
       if (czHost) {
@@ -346,12 +371,9 @@ export async function handleProxy(req) {
           "Referer": "https://comizy.io/",
         });
       }
-      if (imgHost === "cdn.asurascans.com") {
-        return image(t.href, {
-          "User-Agent": BROWSER_UA,
-          "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-          "Referer": "https://asurascans.com/",
-        });
+      if (providerHost) {
+        const referer = imgHost === "cdn.asurascans.com" ? "https://asurascans.com/" : imgHost === "media.ezmanga.org" ? "https://ezmanga.org/" : imgHost === "images.mangafreak.me" ? "https://ww3.mangafreak.me/" : "https://flamecomics.xyz/";
+        return image(t.href, { "User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", "Referer": referer });
       }
       if (wcHost) {
         return image(t.href, {
@@ -361,6 +383,46 @@ export async function handleProxy(req) {
         });
       }
       return image(t.href, UA);
+    }
+
+    // ---- In-app chapter image extraction for supported HTML providers ----
+    if (u.pathname === "/asura/chapter") {
+      const slug = String(u.searchParams.get("slug") || ""), chapter = String(u.searchParams.get("chapter") || "");
+      if (!ASURA_SLUG_RE.test(slug) || !/^\d+(?:\.\d+)?$/.test(chapter)) return jsonResponse({ ok: false, error: "invalid Asura chapter" }, 400, cors);
+      try {
+        const html = await providerChapterHtml("https://asurascans.com/comics/" + encodeURIComponent(slug) + "/chapter/" + encodeURIComponent(chapter), "asurascans.com", "https://asurascans.com/");
+        const prefix = "/asura-images/chapters/" + slug + "/" + chapter + "/";
+        const pages = extractProviderChapterPages(html, "cdn.asurascans.com", url => url.pathname.includes(prefix));
+        return jsonResponse({ ok: true, source: "asura", pages }, pages.length ? 200 : 502, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "Asura chapter pages unavailable" }, 502, cors); }
+    }
+    if (u.pathname === "/ezmanga/chapter") {
+      const slug = String(u.searchParams.get("slug") || ""), chapter = String(u.searchParams.get("chapter") || "");
+      if (!EZMANGA_SLUG_RE.test(slug) || !/^[a-z0-9][a-z0-9._-]{0,160}$/i.test(chapter)) return jsonResponse({ ok: false, error: "invalid EZManga chapter" }, 400, cors);
+      try {
+        const html = await providerChapterHtml("https://ezmanga.org/series/" + encodeURIComponent(slug) + "/" + encodeURIComponent(chapter), "ezmanga.org", "https://ezmanga.org/");
+        const pages = extractProviderChapterPages(html, "media.ezmanga.org", url => url.pathname.includes("/upload/series/" + slug + "/"));
+        return jsonResponse({ ok: true, source: "ezmanga", pages }, pages.length ? 200 : 502, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "EZManga chapter pages unavailable" }, 502, cors); }
+    }
+    if (u.pathname === "/mangafreak/chapter") {
+      const id = String(u.searchParams.get("id") || "");
+      if (!/^[a-z0-9_-]{1,97}$/i.test(id)) return jsonResponse({ ok: false, error: "invalid MangaFreak chapter" }, 400, cors);
+      try {
+        const html = await providerChapterHtml(MANGAFREAK_BASE + "/" + encodeURIComponent(id), "ww3.mangafreak.me", MANGAFREAK_BASE + "/");
+        const pages = extractProviderChapterPages(html, "images.mangafreak.me", url => url.pathname.startsWith("/mangas/") && /_[0-9]+$/.test(url.pathname.replace(/\.[^.]+$/, "")));
+        return jsonResponse({ ok: true, source: "mangafreak", pages }, pages.length ? 200 : 502, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "MangaFreak chapter pages unavailable" }, 502, cors); }
+    }
+    if (u.pathname === "/flame/chapter") {
+      const id = String(u.searchParams.get("id") || ""), token = String(u.searchParams.get("token") || "");
+      if (!/^\d{1,12}$/.test(id) || !/^[a-zA-Z0-9_-]{1,97}$/.test(token)) return jsonResponse({ ok: false, error: "invalid Flame chapter" }, 400, cors);
+      try {
+        const html = await providerChapterHtml(FLAME_BASE + "/series/" + encodeURIComponent(id) + "/" + encodeURIComponent(token), "flamecomics.xyz", FLAME_BASE + "/");
+        const prefix = "/uploads/images/series/" + id + "/";
+        const pages = extractProviderChapterPages(html, "cdn.flamecomics.xyz", url => url.pathname.startsWith(prefix));
+        return jsonResponse({ ok: true, source: "flame", pages }, pages.length ? 200 : 502, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "Flame Comics chapter pages unavailable" }, 502, cors); }
     }
 
     // ---- Latest chapter feeds from other supported sources ----
