@@ -4549,7 +4549,7 @@ async function series(id){
       <div class="hero">
         ${cv?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
         <div class="hero-in">
-          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cv?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}</div>
+          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cv?`<img alt="Cover" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}</div>
           <div class="hero-info"><h1>${esc(safeText(t,160))}</h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${tagsHtml?`<div class="chips">${tagsHtml}</div>`:""}</div>
           <p class="hero-desc">${esc(safeText(desc,900))}</p>
           ${m.__kitsu?`<p class="hero-meta">Series info via Kitsu — AniList is unavailable.</p>`:""}
@@ -4900,7 +4900,7 @@ async function communitySeries(id){
       <div class="hero">
         ${cover?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}
         <div class="hero-in">
-          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
+          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
           <div class="hero-info"><h1>${esc(safeText(title,160))} <span class="srcbadge" style="vertical-align:middle">Community</span></h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${tagsHtml?`<div class="chips">${tagsHtml}</div>`:""}</div>
           <p class="hero-desc">${esc(desc)}</p>
           ${statsHtml}
@@ -4975,7 +4975,7 @@ async function czSeries(slug){
       <div class="hero">
         ${cover?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}
         <div class="hero-in">
-          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
+          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
           <div class="hero-info"><h1>${esc(title)}</h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${genresHtml?`<div class="chips">${genresHtml}</div>`:""}${alts.length?`<div class="chips">${alts.map(a=>`<span>${esc(safeText(a,40))}</span>`).join("")}</div>`:""}</div>
           ${desc?`<p class="hero-desc">${esc(desc)}</p>`:""}
           <div class="hero-actions">
