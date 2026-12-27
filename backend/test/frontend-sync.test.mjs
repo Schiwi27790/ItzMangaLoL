@@ -1378,7 +1378,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("async function openGlobalSearchResult(title,source)"), "catalog search results resolve to an internal series entry");
   assert.ok(app.includes('st.src[id]=sourceKey'), "selecting a source search card opens that provider as the active chapter source");
   assert.ok(app.includes("globalSearchTitle?` data-global-title="), "poster-card search results open the matched series in Inkroll");
-  assert.ok(app.includes("cover:x.cover||x.cover_url||x.cover_image||x.poster||x.image||\"\""), "Flame search exposes cover metadata when its catalog provides it");
+  assert.ok(proxy.includes('host === "cdn.flamecomics.xyz"'), "Flame search validates its cover CDN");
   assert.ok(proxy.includes("safeHttpsImage(imageRaw, host => host === \"images.mangafreak.me\")"), "MangaFreak search extracts only its approved cover host");
   assert.ok(proxy.includes("data.requiresPurchase === true"), "EZManga paid chapters are never exposed through the public reader proxy");
   assert.ok(app.includes('u.hostname!==imageHost'), "frontend reader validates provider CDN hosts before image proxying");
