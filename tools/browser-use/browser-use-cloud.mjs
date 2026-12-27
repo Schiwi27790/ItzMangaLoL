@@ -52,8 +52,8 @@ export async function withBrowserUsePage(callback) {
       }
     }
   } catch (error) {
-    primaryError = error;
-    throw new Error(safeError(error), { cause: error });
+    primaryError = new Error(safeError(error), { cause: error });
+    throw primaryError;
   } finally {
     if (session?.id) {
       try {
