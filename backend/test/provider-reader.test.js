@@ -54,3 +54,16 @@ test("provider image proxy rejects unapproved hosts", async () => {
   const response = await handleProxy(new Request("https://proxy.internal/img?u=" + encodeURIComponent("https://evil.example/image.jpg")));
   assert.equal(response.status, 400);
 });
+
+for (const host of ["cdn.asurascans.com", "media.ezmanga.org", "images.mangafreak.me", "cdn.flamecomics.xyz"]) {
+  test("image proxy accepts approved provider host " + host, async () => {
+    const imageUrl = "https://" + host + "/reader/page-1.webp";
+    globalThis.fetch = async (url) => {
+      assert.equal(String(url), imageUrl);
+      return new Response("image-bytes", { status: 200, headers: { "Content-Type": "image/webp" } });
+    };
+    const response = await handleProxy(new Request("https://proxy.internal/img?u=" + encodeURIComponent(imageUrl)));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "image-bytes");
+  });
+}
