@@ -1361,7 +1361,8 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("allSourceSearchSection(browse.q)"), "provider search is launched for each search query");
   assert.ok(app.includes('id="search-results-grid"'), "all catalog results share the primary search results grid");
   assert.ok(app.includes("const primaryNames=new Set((browse.items||[]).map(m=>nrmT(titleOf(m)))"), "provider results are checked against primary AniList results");
-  assert.ok(app.includes("if(!key||primaryNames.has(key)||seen.has(key))continue;"), "duplicate titles across AniList and provider catalogs are suppressed");
+  assert.ok(app.includes("if(!key||primaryNames.has(key))continue;"), "primary AniList titles suppress duplicate provider cards");
+  assert.ok(app.includes("if(existing){if(!existing.cover&&item.cover)existing.cover=item.cover;continue}"), "duplicate provider titles merge available covers instead of stacking cards");
   assert.ok(app.includes("function sourceSearchCover(x,source)"), "provider search results retain verified cover-image metadata");
   assert.ok(app.includes("globalSearchTitle:x.title,globalSearchSource:x.source"), "provider search uses the shared poster-card component");
   assert.ok(!app.includes("All source catalogs"), "provider results are not split into a separate catalog section");
