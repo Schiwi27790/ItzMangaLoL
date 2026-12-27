@@ -444,7 +444,7 @@ export async function handleProxy(req) {
         if (!res.ok) {
           return jsonResponse({ ok: false, error: "MangaKC latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
         }
-        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -829,7 +829,7 @@ export async function handleProxy(req) {
         const target = "https://dynasty-scans.com/search?keyword=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://dynasty-scans.com/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Dynasty Scans search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -865,7 +865,7 @@ export async function handleProxy(req) {
         const target = "https://mangakc.net/search?q=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -903,7 +903,7 @@ export async function handleProxy(req) {
         const target = "https://comix.ws/search?keyword=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.ws/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.ws search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -928,7 +928,7 @@ export async function handleProxy(req) {
         const target = "https://comix.ws/latest" + (page > 1 ? "?page=" + page : "");
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.ws/" }, signal: AbortSignal.timeout(18000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.ws latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -952,7 +952,7 @@ export async function handleProxy(req) {
         const target = "https://mangakc.net/search?q=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -977,7 +977,7 @@ export async function handleProxy(req) {
         const target = "https://mangakc.net/latest" + (page > 1 ? "?page=" + page : "");
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(18000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -1001,7 +1001,7 @@ export async function handleProxy(req) {
         const target = "https://comix.li/search?q=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.li/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.li search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -1026,7 +1026,7 @@ export async function handleProxy(req) {
         const target = "https://comix.li/latest-updates/" + page;
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.li/" }, signal: AbortSignal.timeout(18000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.li latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -1050,7 +1050,7 @@ export async function handleProxy(req) {
         const target = "https://comix.st/search?q=" + encodeURIComponent(q);
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.st/" }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.st search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
@@ -1075,7 +1075,7 @@ export async function handleProxy(req) {
         const target = "https://comix.st/latest-updates/" + page;
         const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.st/" }, signal: AbortSignal.timeout(18000) });
         if (!res.ok) return jsonResponse({ ok: false, error: "Comix.st latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
-        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
+        const items = (await res.text()).match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
         const out = [];
         for (const tag of items.slice(0, 20)) {
           const href = tag.match(/href="([^"]+)"/);
