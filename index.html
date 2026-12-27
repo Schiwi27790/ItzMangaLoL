@@ -3979,7 +3979,7 @@ async function home(reset=true){
     const exploreHtml=`<section class="section" data-explore>
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div></div>
         ${genreChips()}
-        ${browse.items.length?`<div class="grid">${browse.items.map(m=>feedCard(m)).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
+        ${browse.items.length?`<div class="grid">${browse.items.map(m=>feedCard(m)).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>${browse.q?"AniList search unavailable":"Couldn't load latest updates"}</h3><p>${browse.q?"Other connected catalogs are still being searched below.":"Check your connection and tap Retry."}</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
     const sectionHtml={
