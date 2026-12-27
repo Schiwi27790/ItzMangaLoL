@@ -52,3 +52,18 @@ test("GET /updates works with a large library", async () => {
   const res = await get(env, "/updates?ratings=safe", { Authorization: "Bearer tok" });
   assert.equal(res.status, 200);
 });
+
+test("another isolate reuses the shared edge cache", async (t) => {
+  const store = new Map();
+  globalThis.caches = { default: {
+    async match(url) { return store.get(url)?.clone(); },
+    async put(url, res) { store.set(url, res); },
+  } };
+  t.after(() => delete globalThis.caches);
+  const first = setup(), second = setup();
+  await get(first.env, "/board");
+  const res = await get(second.env, "/board");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal((await res.json()).ok, true);
+  assert.equal(second.stats.queries, 0);
+});

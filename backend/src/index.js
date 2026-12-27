@@ -3891,11 +3891,34 @@ function isProxyPath(pathname) {
 }
 
 // Short-lived in-memory cache for public reads, so a traffic spike costs one D1
-// read per window instead of one per visitor. Per isolate (the Cache API does
-// nothing on workers.dev). Keyed by DB binding; any write clears it.
+// read per window instead of one per visitor. Two layers: this isolate's memory,
+// then the data centre's Cache API (only works on the custom domain).
 const PUBLIC_CACHE_TTL = 10 * 1000;
 const PUBLIC_CACHE_MAX = 50;
 const publicCaches = new WeakMap();
+
+// Reads through the Cache API. Keeps the original load time on the entry so the
+// two layers together never serve data older than one TTL.
+async function sharedPublic(url, entry, load) {
+  const edge = globalThis.caches?.default;
+  const stored = edge && (await edge.match(url).catch(() => null));
+  if (stored) {
+    entry.at = Number(stored.headers.get("x-loaded-at")) || 0;
+    if (now() - entry.at < PUBLIC_CACHE_TTL) return stored.json();
+    entry.at = now();
+  }
+  const res = await load();
+  if (!res.ok) throw res;
+  const data = await res.json();
+  if (edge) {
+    const copy = json(data, 200, {
+      "cache-control": `public, max-age=${PUBLIC_CACHE_TTL / 1000}`,
+      "x-loaded-at": String(entry.at),
+    });
+    await edge.put(url, copy).catch(() => {});
+  }
+  return data;
+}
 
 async function cachedPublic(request, env, load) {
   let cache = publicCaches.get(env.DB);
@@ -3903,12 +3926,10 @@ async function cachedPublic(request, env, load) {
   const hit = cache.get(request.url);
   if (hit && now() - hit.at < PUBLIC_CACHE_TTL) return json(await hit.data);
   // Cache the promise so a burst of simultaneous visitors shares one load.
-  const data = load().then(async (res) => {
-    if (!res.ok) throw res;
-    return res.json();
-  });
+  const entry = { at: now() };
+  const data = (entry.data = sharedPublic(request.url, entry, load));
   if (cache.size >= PUBLIC_CACHE_MAX) cache.clear();
-  cache.set(request.url, { at: now(), data });
+  cache.set(request.url, entry);
   try {
     return json(await data);
   } catch (err) {

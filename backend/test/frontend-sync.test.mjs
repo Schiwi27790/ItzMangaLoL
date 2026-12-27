@@ -17,7 +17,7 @@ import vm from "node:vm";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = path.resolve(__dirname, "../../index.html");
 
-const API_BASE = "https://itzmangalol-api.jaysw020.workers.dev";
+const API_BASE = "https://api.itzmangalol.online";
 
 // The backend Worker also serves the chapter proxy routes in-process.
 function isProxyRequest(u) {
@@ -989,8 +989,8 @@ test("New tab merges latest chapters from MangaDex, Comizy and WeebCentral", asy
     assert.ok(result.html.includes('href="https://weebcentral.com/chapters/01MAGEAAMFS07AN3XEQN8AF4V2" target="_blank"'), "WeebCentral release links out externally");
     assert.ok(result.html.includes('data-fav="comizy-hit"'), "Comizy release stays saveable");
     assert.ok(!result.html.includes('data-fav="wc:'), "external WeebCentral cards do not expose broken bookmarks");
-    assert.ok(result.html.includes("itzmangalol-api.jaysw020.workers.dev/img?u=https%3A%2F%2Frx.comizy.io%2Fcovers%2Fhit.webp"), "Comizy covers use the image proxy");
-    assert.ok(result.html.includes("itzmangalol-api.jaysw020.workers.dev/img?u=https%3A%2F%2Ftemp.compsci88.com%2Fcover%2Ffallback%2Fwc.jpg"), "WeebCentral covers use the image proxy");
+    assert.ok(result.html.includes("api.itzmangalol.online/img?u=https%3A%2F%2Frx.comizy.io%2Fcovers%2Fhit.webp"), "Comizy covers use the image proxy");
+    assert.ok(result.html.includes("api.itzmangalol.online/img?u=https%3A%2F%2Ftemp.compsci88.com%2Fcover%2Ffallback%2Fwc.jpg"), "WeebCentral covers use the image proxy");
     assert.ok(result.html.includes("Comizy") && result.html.includes("WeebCentral"), "cards are labeled with their source");
   } finally {
     resetLatestFixtures();
