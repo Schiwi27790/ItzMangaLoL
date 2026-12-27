@@ -107,8 +107,11 @@ function extractMangaFreakSearch(html) {
     if (!/^[a-z0-9_-]{1,160}$/i.test(slug) || seen.has(slug)) continue;
     const title = cleanLatestText(m[2], 160);
     if (!title) continue;
+    const imageMatch = m[2].match(/<(?:img|source)\b[^>]*(?:src|data-src|srcset)=["']([^"']+)/i);
+    const imageRaw = imageMatch ? String(imageMatch[1]).split(/\s+/)[0] : "";
+    const cover = safeHttpsImage(imageRaw, host => host === "images.mangafreak.me");
     seen.add(slug);
-    out.push({ slug, title, path: url.pathname, url: url.href });
+    out.push({ slug, title, path: url.pathname, url: url.href, cover });
   }
   return out;
 }
@@ -648,7 +651,7 @@ export async function handleProxy(req) {
       try {
         const data = await fetchFlameJson("browse.json");
         const rows = data && data.pageProps && Array.isArray(data.pageProps.series) ? data.pageProps.series : [];
-        const items = rows.filter(x => String(x && x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").includes(q)).slice(0, 20).map(x => ({ id: String(x.series_id || ""), title: cleanLatestText(x.title, 160) })).filter(x => /^\d{1,12}$/.test(x.id) && x.title);
+        const items = rows.filter(x => String(x && x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").includes(q)).slice(0, 20).map(x => { const raw = x.cover || x.cover_url || x.cover_image || x.poster || x.image || ""; const cover = safeHttpsImage(raw, host => host === "cdn.flamecomics.xyz"); return { id: String(x.series_id || ""), title: cleanLatestText(x.title, 160), cover }; }).filter(x => /^\d{1,12}$/.test(x.id) && x.title);
         return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
       } catch (e) { return jsonResponse({ ok: false, error: "Flame Comics search unavailable" }, 502, cors); }
     }

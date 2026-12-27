@@ -1360,10 +1360,13 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("if(!browse.q)throw e;"), "AniList failures do not block provider search results");
   assert.ok(app.includes("allSourceSearchSection(browse.q)"), "provider search is launched for each search query");
   assert.ok(app.includes('id="search-results-grid"'), "all catalog results share the primary search results grid");
-  assert.ok(app.includes("Other sources: "), "provider cards identify their source inline");
+  assert.ok(app.includes("const primaryNames=new Set((browse.items||[]).map(m=>nrmT(titleOf(m)))"), "provider results are checked against primary AniList results");
+  assert.ok(app.includes("if(!key||primaryNames.has(key)||seen.has(key))continue;"), "duplicate titles across AniList and provider catalogs are suppressed");
+  assert.ok(app.includes("function sourceSearchCover(x,source)"), "provider search results retain verified cover-image metadata");
+  assert.ok(app.includes("globalSearchTitle:x.title,globalSearchSource:x.source"), "provider search uses the shared poster-card component");
   assert.ok(!app.includes("All source catalogs"), "provider results are not split into a separate catalog section");
   assert.ok(app.includes('if(browse.q){ allSourceSearchSection(browse.q); }'), "search launches one unified aggregator, not separate source sections");
-  assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&"+ratingQuery())'), "MangaDex is searched directly");
+  assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
   assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
   assert.ok(app.includes('"MangaFreak",["ww3.mangafreak.me","mangafreak.me"]'), "MangaFreak search accepts its actual ww3 host");
   assert.ok(app.includes("async function providerReader(mid,cid,source)"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
@@ -1374,7 +1377,9 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('data-global-title="'), "external catalog cards are converted to internal Inkroll search actions");
   assert.ok(app.includes("async function openGlobalSearchResult(title,source)"), "catalog search results resolve to an internal series entry");
   assert.ok(app.includes('st.src[id]=sourceKey'), "selecting a source search card opens that provider as the active chapter source");
-  assert.ok(app.includes("Read in Inkroll"), "external results no longer advertise direct off-site reading as the primary action");
+  assert.ok(app.includes("globalSearchTitle?` data-global-title="), "poster-card search results open the matched series in Inkroll");
+  assert.ok(proxy.includes('host === "cdn.flamecomics.xyz"'), "Flame search validates its cover CDN");
+  assert.ok(proxy.includes("safeHttpsImage(imageRaw, host => host === \"images.mangafreak.me\")"), "MangaFreak search extracts only its approved cover host");
   assert.ok(proxy.includes("data.requiresPurchase === true"), "EZManga paid chapters are never exposed through the public reader proxy");
   assert.ok(app.includes('u.hostname!==imageHost'), "frontend reader validates provider CDN hosts before image proxying");
   assert.ok(proxy.includes('u.pathname === "/mangafreak/chapter"'), "MangaFreak chapter extraction route exists");
