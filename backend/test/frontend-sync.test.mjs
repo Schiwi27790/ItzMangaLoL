@@ -1353,6 +1353,6 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('async function allSourceSearchSection(q)'), "global source aggregator exists");
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&"+ratingQuery())'), "MangaDex is searched directly");
   assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
-  assert.equal((proxy.match(/res\\.text\\(\\)\\.match\\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
+  assert.equal((proxy.match(/res\.text\(\)\.match\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
   assert.ok(proxy.includes("(await res.text()).match("), "HTML parsers consume resolved response text");
 });
