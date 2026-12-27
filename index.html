@@ -4477,10 +4477,10 @@ async function series(id){
     const flameP=flameId?Promise.resolve({id:flameId}):flameMatch(id,m).catch(()=>null);
     const loadCz=async()=>{czM=await czP;if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
     const loadComix=async()=>{comixFeed=await comixP};
-    const loadAsura=async()=>{asuraM=await asuraP;if(asuraM&&asuraM.id)asuraFeed=await getAsuraFeed(asuraM.id).catch(()=>[])};
-    const loadEzmanga=async()=>{ezmangaM=await ezmangaP;if(ezmangaM&&ezmangaM.id)ezmangaFeed=await getEzmangaFeed(ezmangaM.id).catch(()=>[])};
-    const loadMangaFreak=async()=>{mangafreakM=await mangafreakP;if(mangafreakM&&mangafreakM.path)mangafreakFeed=await getMangaFreakFeed(mangafreakM.path).catch(()=>[])};
-    const loadFlame=async()=>{flameM=await flameP;if(flameM&&flameM.id)flameFeed=await getFlameFeed(flameM.id).catch(()=>[])};
+    const loadAsura=async()=>{asuraM=await asuraP;if(asuraM&&asuraM.id){st.asura=st.asura||{};st.asura[id]=asuraM.id;save();asuraFeed=await getAsuraFeed(asuraM.id).catch(()=>[])}};
+    const loadEzmanga=async()=>{ezmangaM=await ezmangaP;if(ezmangaM&&ezmangaM.id){st.ezmanga=st.ezmanga||{};st.ezmanga[id]=ezmangaM.id;save();ezmangaFeed=await getEzmangaFeed(ezmangaM.id).catch(()=>[])}};
+    const loadMangaFreak=async()=>{mangafreakM=await mangafreakP;if(mangafreakM&&mangafreakM.path){st.mangafreak=st.mangafreak||{};st.mangafreak[id]=mangafreakM.path;save();mangafreakFeed=await getMangaFreakFeed(mangafreakM.path).catch(()=>[])}};
+    const loadFlame=async()=>{flameM=await flameP;if(flameM&&flameM.id){st.flame=st.flame||{};st.flame[id]=flameM.id;save();flameFeed=await getFlameFeed(flameM.id).catch(()=>[])}};
     const mdP=loadMd();
     const optP=Promise.all([loadCz(),loadComix(),loadAsura(),loadEzmanga(),loadMangaFreak(),loadFlame()]);
     await mdP;
