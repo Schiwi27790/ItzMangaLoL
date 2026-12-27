@@ -110,7 +110,6 @@ export async function withBrowserUsePage(callback) {
       const detail = errorDetail(createError);
       const failure = new Error(
         `Browser creation failed${status ? ` (HTTP ${status})` : ""}: ${detail}`,
-        { cause: createError },
       );
       if (activeBrowsers) failure.activeBrowsers = activeBrowsers;
       if (listError) failure.activeBrowserListError = listError;
@@ -138,7 +137,7 @@ export async function withBrowserUsePage(callback) {
       }
     }
   } catch (error) {
-    primaryError = new Error(safeError(error), { cause: error });
+    primaryError = new Error(safeError(error));
     for (const field of ["activeBrowsers", "activeBrowserListError"]) {
       if (error?.[field] !== undefined) primaryError[field] = error[field];
     }
