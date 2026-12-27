@@ -4155,6 +4155,10 @@ async function allSourceSearchSection(q){
         const r=await api("/cst/search?q="+encoded);
         return sourceSearchRows(r&&r.items,"Comix.st",["comix.st"]);
       }],
+      ["Dynasty Scans",async()=>{
+        const r=await api("/dc/search?q="+encoded);
+        return sourceSearchRows(r&&r.items,"Dynasty Scans",["dynasty-scans.com"]);
+      }],
       ["Kitsu",async()=>{
         const rows=await kitsuSearch(query,12);
         return (Array.isArray(rows)?rows:[]).slice(0,8).map(x=>{
