@@ -4111,7 +4111,12 @@ async function openGlobalSearchResult(title,source){
       const t=m.title||{},names=[t.english,t.romaji,t.native,...(Array.isArray(m.synonyms)?m.synonyms:[])];
       return names.some(v=>norm(v)===wanted);
     });
-    if(exact){location.hash=seriesHash(safeAl(exact.id));return}
+    if(exact){
+      const id=safeAl(exact.id);
+      const sourceKey=({Comizy:"cz",MangaDex:"md",Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame"})[source]||"";
+      if(sourceKey){st.src=st.src||{};st.src[id]=sourceKey;save()}
+      location.hash=seriesHash(id);return
+    }
     toast("This title has no exact AniList match yet, so Inkroll cannot open its series page.");
   }catch(e){toast("Couldn't match this title to an Inkroll series page.")}
 }
