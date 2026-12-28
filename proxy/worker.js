@@ -88,8 +88,28 @@ function findAstroProp(html, wanted) {
   }
   return null;
 }
-async function fetchAsuraPage(path) {
-  const target = "https://asurascans.com" + path;
+async function resolveAsuraPublicSlug(slug) {
+  try {
+    const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug);
+    const res = await fetchUpstream(target, {
+      headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+    }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
+    if (!res.ok || contentTypeBase(res) !== "application/json") return slug;
+    const payload = JSON.parse(await readBytesLimited(res, MAX_JSON_BYTES));
+    const root = payload && (payload.series || payload.data || payload);
+    const publicUrl = root && root.public_url;
+    if (typeof publicUrl !== "string") return slug;
+    const parsed = new URL(publicUrl, "https://asurascans.com");
+    if (parsed.protocol !== "https:" || parsed.hostname !== "asurascans.com" || !parsed.pathname.startsWith("/comics/")) return slug;
+    const candidate = parsed.pathname.split("/").filter(Boolean).pop() || "";
+    return ASURA_SLUG_RE.test(candidate) ? candidate : slug;
+  } catch {
+    return slug;
+  }
+}
+async function fetchAsuraPage(slug, suffix = "") {
+  const publicSlug = await resolveAsuraPublicSlug(slug);
+  const target = "https://asurascans.com/comics/" + encodeURIComponent(publicSlug) + suffix;
   const res = await fetchUpstream(target, {
     headers: { "User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Referer": "https://asurascans.com/" },
   }, { allowUrl: exactHostAllowlist("asurascans.com") });
@@ -872,7 +892,7 @@ export async function handleProxy(req, ctx) {
       const slug = u.pathname.substring("/asura/series/".length).replace(/\/chapters$/, "");
       if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
       try {
-        const html = await fetchAsuraPage("/comics/" + encodeURIComponent(slug));
+        const html = await fetchAsuraPage(slug);
         const prop = findAstroProp(html, "chapters");
         const rows = Array.isArray(prop) ? prop : prop && Array.isArray(prop.chapters) ? prop.chapters : [];
         const data = rows.slice(0, 2000).map(c => ({
@@ -899,7 +919,7 @@ export async function handleProxy(req, ctx) {
         return jsonResponse({ ok: false, error: "invalid chapter identifier" }, 400, cors);
       }
       try {
-        const html = await fetchAsuraPage("/comics/" + encodeURIComponent(slug) + "/chapter/" + encodeURIComponent(chapterNumber));
+        const html = await fetchAsuraPage(slug, "/chapter/" + encodeURIComponent(chapterNumber));
         const prop = findAstroProp(html, "pages");
         const pages = Array.isArray(prop) ? prop : prop && Array.isArray(prop.pages) ? prop.pages : [];
         const clean = pages.slice(0, 300).map(p => ({
