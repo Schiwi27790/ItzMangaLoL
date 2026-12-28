@@ -3369,7 +3369,8 @@ function savedAtMs(v){
 function keepNewestUpdate(a,next){
   if(!next||!safeId(next.cid))return;
   const old=st.upd&&st.upd[a];
-  if(!old||!safeId(old.cid)||isoMs(next.at)>=isoMs(old.at))st.upd[a]=next;
+  const undated=old&&(!isoMs(next.at)||!isoMs(old.at));
+  if(!old||!safeId(old.cid)||(undated?(chNum(next.ch)??0)>=(chNum(old.ch)??0):isoMs(next.at)>=isoMs(old.at)))st.upd[a]=next;
 }
 function updList(){
   return Object.entries(st.upd||{})
@@ -3628,7 +3629,7 @@ function applyServerUpdates(updates,meta){
         updDiag.push({t:f.t,s:"No unread chapter"});
       }
     }else if(keep.has(String(a))){
-      const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
+      const hasMapping=!!storedMd(a)||["cz",...UPD_EXTRA].some(k=>!!(st[k]||{})[a]);
       updDiag.push({t:f.t,s:hasMapping?"Check failed — kept previous":"Not matched to a chapter source yet"});
     }else{
       const prev=st.upd&&st.upd[a];
@@ -3637,7 +3638,7 @@ function applyServerUpdates(updates,meta){
         if(prev&&typeof prev==="object"&&safeId(prev.cid))keepLatest(a,prev);
         delete st.upd[a];
       }
-      const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
+      const hasMapping=!!storedMd(a)||["cz",...UPD_EXTRA].some(k=>!!(st[k]||{})[a]);
       updDiag.push({t:f.t,s:!hasMapping?"Not matched to a chapter source yet":(meta&&meta.cached)?"Not cached yet":"No updates returned"});
     }
     seen.add(a);
@@ -4146,7 +4147,7 @@ function sourceSearchRows(items,source,hosts){
 const SEARCH_ROWS=["Asura","MangaDex","Flame Comics","EZManga","MangaFreak","Comizy"];
 const NATIVE_KEYS={Asura:"asura",MangaDex:"md","Flame Comics":"flame",EZManga:"ezmanga",MangaFreak:"mangafreak",Comizy:"cz"};
 const NATIVE_SOURCES={Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",MangaDex:"md"};
-const providerSeriesMeta={};
+const providerSeriesMeta=(()=>{try{const v=JSON.parse(sessionStorage.getItem("itzmangalol_provider_meta")||"{}");return v&&typeof v==="object"?v:{}}catch(e){return {}}})();
 function findSearchItem(title,source){
   for(const c of [...allSourceSearchCache.values()].reverse()){
     const hit=(c.items||[]).find(x=>x.title===title&&x.source===source);
@@ -4163,6 +4164,7 @@ function openProviderResult(title,source){
   if(src&&item.key){
     const id="p~"+src+"~"+item.key;
     providerSeriesMeta[id]={title:item.title,cover:item.cover,url:item.url};
+    try{sessionStorage.setItem("itzmangalol_provider_meta",JSON.stringify(providerSeriesMeta))}catch(e){}
     location.hash=seriesHash(id);return
   }
   toast("This title can't be opened right now.");
@@ -5128,7 +5130,7 @@ async function providerSeries(source,key){
       <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} ${esc(label)}</span></div>
       ${list}
     </div>`;
-    $("#bk").onclick=()=>history.back();
+    $("#bk").onclick=()=>{if(history.length>1)history.back();else location.hash="#/"};
     const base=seriesHash("p~"+source+"~"+key);
     app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash=base+"/"+encodeURIComponent(b.dataset.c));
   }catch(e){fail(e)}

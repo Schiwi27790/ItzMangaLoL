@@ -1319,7 +1319,7 @@ async function handleUpdatesPost(request, env) {
       }
       // Sort before deduping: when the same chapter exists on both providers,
       // retain the copy with the newest actual release timestamp.
-      merged.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
+      merged.sort((a, b) => (Date.parse(b.at || "") || 0) - (Date.parse(a.at || "") || 0));
       const seen = new Set();
       const newestFirst = merged.filter(chapter => {
         const key = String(chapter.ch || chapter.cid || "");
@@ -1327,6 +1327,8 @@ async function handleUpdatesPost(request, env) {
         seen.add(key);
         return true;
       });
+      // Some sources give no dates, so order those lists by chapter number.
+      if (newestFirst.some(c => !c.at)) newestFirst.sort((a, b) => (Number(b.ch) || 0) - (Number(a.ch) || 0));
       if (newestFirst.length) updates[String(alId)] = newestFirst.slice(0, 12);
       if (bad.length) { failed++; failedIds.push(String(alId)); }
     }));
@@ -1390,14 +1392,16 @@ async function handleUpdatesGet(request, env) {
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
         // Newest timestamp wins when both providers contain the same chapter.
-        merged.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
+        merged.sort((a, b) => (Date.parse(b.at || "") || 0) - (Date.parse(a.at || "") || 0));
         const seen = new Set();
         updates[alKey] = merged.filter(ch => {
           const key = String(ch.ch || ch.cid || "");
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
-        }).slice(0, 12);
+        });
+        if (updates[alKey].some(c => !c.at)) updates[alKey].sort((a, b) => (Number(b.ch) || 0) - (Number(a.ch) || 0));
+        updates[alKey] = updates[alKey].slice(0, 12);
         newest = Math.max(newest, at);
       }
     }
