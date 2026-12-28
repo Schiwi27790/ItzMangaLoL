@@ -1424,3 +1424,13 @@ test("Hot feed cards show relative chapter update time instead of releasing stat
   assert.match(app, /const left=hk\?\(u&&u\.at\?\("Updated "\+agoIso\(u\.at\)\):"No recent update"\):status/);
   assert.match(app, /posterCard\(\{href:"#\/m\/"\+id,id,t:titleOf\(m\),cover:mcv,badge,ch,left,right,count\}\)/);
 });
+
+ 
+test("All sources chapter rows use the newest timestamp across duplicate provider versions", () => {
+  const app = readFileSync(INDEX_HTML, "utf8");
+  assert.match(app, /const incomingVersions=/);
+  assert.match(app, /const dated=merged\.map\(v=>\(\{v,ms:Date\.parse\(String\(v\.at\|\|""\)\)\}\)\)/);
+  assert.match(app, /const latestAt=dated\.length\?String\(dated\[0\]\.v\.at\|\|""\):\(existing\.at\|\|c\.at\|\|""\)/);
+  assert.match(app, /for\(const c of \(Array\.isArray\(asuraFeed\)\?asuraFeed:\[\]\)\)add\(c,"asura"\)/);
+  assert.match(app, /for\(const c of \(Array\.isArray\(ezmangaFeed\)\?ezmangaFeed:\[\]\)\)add\(c,"ezmanga"\)/);
+});
