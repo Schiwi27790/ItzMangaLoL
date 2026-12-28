@@ -65,7 +65,7 @@ test("Asura chapter route extracts public pages from the chapter Astro props", a
     const target = String(url);
     requested.push(target);
     if (target.includes("api.asurascans.com/api/series/")) return Response.json({ series: { public_url: "/comics/series-slug-c987e2a8" } });
-    return new Response('<div props="{&quot;pages&quot;:[{&quot;url&quot;:&quot;https://cdn.asurascans.com/asura-images/chapter/01.webp&quot;,&quot;tiles&quot;:[],&quot;tile_cols&quot;:0,&quot;tile_rows&quot;:0}]}"></div>', { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    return new Response('<astro-island props="{&quot;pages&quot;:[1,[[0,{&quot;url&quot;:[0,&quot;https://cdn.asurascans.com/asura-images/chapter/01.webp&quot;]}]]]}"></astro-island>', { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   };
   try {
     const response = await worker.fetch(req("/asura/series/series-slug/chapters/7"), env);
