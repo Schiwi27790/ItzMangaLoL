@@ -2646,7 +2646,7 @@ async function getAsuraFeed(slug){
     const ch=String(c&&c.number!=null?c.number:"");
     if(!/^\d+(\.\d+)?$/.test(ch)||c.is_locked||c.is_premium||Date.parse(c.early_access_until||"")>Date.now())continue;
     const cid="as-"+ch,at=safeText(c.published_at||c.created_at||"",40);
-    out.push({id:cid,ch,t:safeText(c.title||"",120),pages:0,at,grp:"Asura",src:"asura",url:base+"/chapter/"+ch,versions:[{id:cid,pages:0,grp:"Asura",at}]});
+    out.push({id:cid,ch,chapterId:safeId(c.id)||"",t:safeText(c.title||"",120),pages:0,at,grp:"Asura",src:"asura",url:base+"/chapter/"+ch,versions:[{id:cid,pages:0,grp:"Asura",at}]});
   }
   out.sort(chOrder);
   if(out.length)asuraFeeds[slug]=out;
@@ -5235,7 +5235,9 @@ async function providerReader(mid,cid,source,ownKey=""){
     }else if(source==="asura"){
       const number=String(c.ch||"");
       if(!/^\d+(?:\.\d+)?$/.test(number))throw new Error("Invalid Asura chapter number");
-      result=await api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(number));
+      const chapterId=safeId(c.chapterId);
+      if(!chapterId)throw new Error("Asura chapter ID unavailable");
+      result=await api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(chapterId));
       const body=result&&result.chapter,inner=(body&&body.data)||body||{};
       const data=inner.chapter||inner;
       const list=Array.isArray(data.pages)?data.pages:Array.isArray(inner.pages)?inner.pages:[];
