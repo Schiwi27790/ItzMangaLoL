@@ -3533,11 +3533,14 @@ function updRow(){
   bindRail(el);
   syncLibDot();
 }
+// Reading a chapter counts every earlier chapter as read.
+const topRead=h=>(h&&Array.isArray(h.doneCh)?h.doneCh:[]).reduce((top,x)=>Math.max(top,chNum(x)??0),0);
+const readUpTo=(h,ch)=>{const n=chNum(chKey(ch));return n!==null&&n<=topRead(h)};
 function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
   // f.ch carries imported read progress (e.g. MAL "chapters read"); manually
   // bookmarked entries have no fav.ch, so this never changes their behavior.
   // maxPicks: how many unread chapters to return per series (default 3).
-  const progress=Math.max(safeFloat(h&&h.ch),safeFloat(ls&&ls.ch),safeFloat(f&&f.ch));
+  const progress=Math.max(safeFloat(h&&h.ch),safeFloat(ls&&ls.ch),safeFloat(f&&f.ch),topRead(h));
   const seenCid=safeId(ls&&ls.cid);
   const dis=Array.isArray(dismissed)?dismissed:[];
   const picks = [];
@@ -4576,7 +4579,7 @@ async function series(id){
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
     const readCh=new Set((h&&Array.isArray(h.doneCh)?h.doneCh:[]).filter(x=>typeof x==="string"));
-    const isRead=c=>read.has(c.id)||(readCh.size>0&&!!chKey(c.ch)&&readCh.has(chKey(c.ch)));
+    const isRead=c=>read.has(c.id)||readUpTo(h,c.ch)||(readCh.size>0&&!!chKey(c.ch)&&readCh.has(chKey(c.ch)));
     const desc=(m.description||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()||"No description.";
     const cv=safeImg(m.coverImage&&(m.coverImage.large||m.coverImage.medium||m.coverImage.extraLarge),"");
     const first=feed.find(c=>chNum(c.ch)!==null)||feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=pickCont(feed,h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)),isRead);
@@ -4956,7 +4959,7 @@ async function communitySeries(id){
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null; const fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
     const readCh=new Set((h&&Array.isArray(h.doneCh)?h.doneCh:[]).filter(x=>typeof x==="string"));
-    const isRead=c=>read.has(String(c.id))||(readCh.size>0&&!!chKey(c.number)&&readCh.has(chKey(c.number)));
+    const isRead=c=>read.has(String(c.id))||readUpTo(h,c.number)||(readCh.size>0&&!!chKey(c.number)&&readCh.has(chKey(c.number)));
     const desc=safeText(sub.description||"",900)||"No description.";
     const first=chapters[0], hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"", cont=(h&&(chapters.find(c=>String(c.id)===String(h.cid))||(hKey?chapters.find(c=>chKey(c.number)===hKey):null)))||first;
     const metaLine=[safeText(sub.type,20),safeText(sub.workStatus,20),safeText(sub.contentRating,20)].filter(Boolean).map(esc).join(" · ");
@@ -5030,7 +5033,7 @@ async function czSeries(slug){
     const h=(st.hist[sl]&&typeof st.hist[sl]==="object")?st.hist[sl]:null;
     const fv=!!st.fav[sl];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
-    const isRead=c=>read.has(c.id);
+    const isRead=c=>read.has(c.id)||readUpTo(h,c.ch);
     const first=feed.find(c=>chNum(c.ch)!==null)||feed[0];
     const cont=pickCont(feed,h&&h.cid&&feed.find(c=>c.id===h.cid),isRead);
     document.title=safeText(title,80)+" – ItzMangaLoL";
