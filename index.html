@@ -5252,7 +5252,7 @@ async function providerReader(mid,cid,source,ownKey=""){
       if(!/^\d+(?:\.\d+)?$/.test(number))throw new Error("Invalid Asura chapter number");
       result=await api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(number));
       rawPages=Array.isArray(result&&result.pages)?result.pages:[];
-      if(!rawPages.length&&(data.is_locked||data.is_premium))throw new Error("This chapter is early access on Asura. Try it again later or use another source.");
+      if(!rawPages.length)throw new Error("Asura returned no readable pages. The chapter may be locked or unavailable.");
     }else if(source==="ezmanga"){
       const chapterSlug=String(c.id||"").replace(/^ez-/,"");
       if(!/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(chapterSlug))throw new Error("Invalid EZManga chapter identifier");
