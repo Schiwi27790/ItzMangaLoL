@@ -1411,6 +1411,7 @@ test("Asura empty page responses fail safely without referencing undeclared stat
 test("EZManga matching rejects fuzzy unrelated titles", () => {
   const app = extractMainScript();
   assert.match(app, /exactList=list\.filter\(x=>normTitle\(x&&x\.title\)===wantedTitle/);
+  assert.match(app, /ezmangares\.innerHTML=exactList\.map/);
   assert.match(app, /No exact EZManga title match/);
   assert.match(app, /wanted\.has\(norm\(x\.title\)\)\|\|String\(x\.alternativeTitles/);
 });
