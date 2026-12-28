@@ -2896,15 +2896,15 @@ const alCard=(m,opts)=>{
   const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
   const hk=m.__hotKind==="hot"?"hot":m.__hotKind==="new"?"new":"";
   const hkTag=hk==="hot"?"Hot":hk==="new"?"New":"";
-  const left=hk?(origin+(status?" · "+status:"")):status;
+  const left=hk?(u&&u.at?("Updated "+agoIso(u.at)):"No recent update"):status;
   const badge=ch||hkTag||(m.format==="ONE_SHOT"?"One-shot":origin);
   const total=m.status==="FINISHED"?safeNum(m.chapters):0;
-  const right=u?(agoIso(u.at)||""):total?total+" ch":"";
+  const right=hk?(total?total+" ch":""):u?(agoIso(u.at)||""):total?total+" ch":"";
   // Use the standard large cover for feed cards to reduce image transfer size.
   let mc=m.coverImage||{};const mcv=mc.large||mc.medium||mc.extraLarge||"";
   const count=!ch&&!total;
   if(count)countNeed[id]=m;
-  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left:status,right,count});
+  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left,right,count});
 };
 const CZ_SLUGOK=v=>/^[a-z0-9][a-z0-9-]{0,119}$/i.test(String(v||""));
 const czCard=x=>{
@@ -3954,6 +3954,7 @@ async function home(reset=true){
     if(browse.q&&browse.q.length<2){browse.items=[];browse.more=false;browse.page=1;/* fall through to render empty state */}
     const isMainHome=!browse.q&&!curBrowse();
     const hotP = (reset && isMainHome && homeFeedTab==="hot") ? loadHot() : Promise.resolve();
+    const hotUpdateP = (reset && isMainHome && homeFeedTab==="hot") ? latestUpdates(new Set(),{latestOff:0,latestCzPage:1,latestWcPage:1}).catch(e=>{console.warn("Hot feed update timestamps unavailable",e);return null;}) : Promise.resolve(null);
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
       try{
@@ -3961,7 +3962,12 @@ async function home(reset=true){
         media=r.items;hasMore=r.more;
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else if(isMainHome&&homeFeedTab==="hot"){
-      try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
+      try{
+        await hotP;
+        const updateFeed=await hotUpdateP;
+        const updateById=new Map((updateFeed&&Array.isArray(updateFeed.items)?updateFeed.items:[]).filter(x=>safeAl(x&&x.id)&&x.__upd&&x.__upd.at).map(x=>[safeAl(x.id),x.__upd]));
+        media=hot.items.map(m=>{const u=updateById.get(safeAl(m&&m.id))||(st.upd&&st.upd[safeAl(m&&m.id)]);return u?{...m,__upd:u}:m;});
+      }catch(e){latestErr=e;console.error("Hot updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
         const r=await latestUpdates(new Set(mine.items.map(feedCardKey).filter(Boolean)),mine);
