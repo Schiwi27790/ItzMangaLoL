@@ -1467,7 +1467,7 @@ a.bd-msg-name:hover{text-decoration:underline}
     </div>
     <div class="footbottom">
       <span>© 2026 ItzMangaLoL v2026-12-26-a</span>
-      <span>Series data by AniList · Chapters by MangaDex &amp; Comizy</span>
+      <span>Series data by AniList · Chapters by connected sources</span>
     </div>
   </div>
 </footer>
@@ -4144,9 +4144,9 @@ function sourceSearchRows(items,source,hosts){
     return title&&url?{title,url,source,cover,key}:null;
   }).filter(Boolean);
 }
-const SEARCH_ROWS=["Asura","MangaDex","Flame Comics","EZManga","MangaFreak","Comizy"];
-const NATIVE_KEYS={Asura:"asura",MangaDex:"md","Flame Comics":"flame",EZManga:"ezmanga",MangaFreak:"mangafreak",Comizy:"cz"};
-const NATIVE_SOURCES={Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",MangaDex:"md"};
+const SEARCH_ROWS=["Asura","Flame Comics","EZManga","MangaFreak","Comizy"];
+const NATIVE_KEYS={Asura:"asura","Flame Comics":"flame",EZManga:"ezmanga",MangaFreak:"mangafreak",Comizy:"cz"};
+const NATIVE_SOURCES={Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame"};
 const providerSeriesMeta=(()=>{try{const v=JSON.parse(sessionStorage.getItem("itzmangalol_provider_meta")||"{}");return v&&typeof v==="object"?v:{}}catch(e){return {}}})();
 function findSearchItem(title,source){
   for(const c of [...allSourceSearchCache.values()].reverse()){
@@ -5226,7 +5226,7 @@ ${chapterFooterHtml()}
 
 async function providerReader(mid,cid,source,ownKey=""){
   mid=ownKey?"p~"+source+"~"+ownKey:safeAl(mid);cid=safeId(cid);
-  if(!mid||!cid||!["asura","ezmanga","mangafreak","flame",...(ownKey?["md"]:[])].includes(source)){location.hash="#/";return}
+  if(!mid||!cid||!["asura","ezmanga","mangafreak","flame"].includes(source)){location.hash="#/";return}
   openReader();restoreP=0;userTouched=false;setProg(0);
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
   clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
@@ -6080,11 +6080,11 @@ app.addEventListener("click",e=>{
 const infoModal=$("#infoModal");
 const INFO={
   help:{title:"How it works",html:`<h4>Finding series</h4>
-<p>Explore shows English chapter updates from MangaDex, Comizy and WeebCentral by default. You can also switch to AniList popularity and trending lists. Search works across both sources.</p>
+<p>Explore shows English chapter updates from Comizy, WeebCentral and other connected sources by default. You can also switch to AniList popularity and trending lists. Search works across both sources.</p>
 <h4>Reading</h4>
 <p>Open a series and pick a chapter. Scroll mode reads continuously; paged mode flips one page at a time. Tap the reader to show controls, and change the default in Settings.</p>
 <h4>Where chapters come from</h4>
-<p>Series info and covers come from AniList. English chapters and images come from MangaDex. Chapters that are only on an official publisher's site appear as official-link buttons instead of opening in the reader.</p>
+<p>Series info and covers come from AniList. English chapters and images come from the connected chapter sources. Chapters that are only on an official publisher's site appear as official-link buttons instead of opening in the reader.</p>
 <h4>Library &amp; updates</h4>
 <p>Sign in with Google to save series and keep your reading history synced to your account. While signed in, new chapters for saved series are checked automatically in the background about every 15 minutes.</p>
 <p class="muted">ItzMangaLoL doesn't host or upload any manga files. It is a reader front-end for public APIs.</p>`},
