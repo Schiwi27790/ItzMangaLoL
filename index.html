@@ -4108,6 +4108,8 @@ function sourceSearchRows(items,source,hosts){
     return title&&url?{title,url,source,cover,key}:null;
   }).filter(Boolean);
 }
+const SEARCH_ROWS=["Asura","MangaDex","Flame Comics","EZManga","MangaFreak","Comizy"];
+const NATIVE_KEYS={Asura:"asura",MangaDex:"md","Flame Comics":"flame",EZManga:"ezmanga",MangaFreak:"mangafreak",Comizy:"cz"};
 const NATIVE_SOURCES={Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",MangaDex:"md"};
 const providerSeriesMeta={};
 function findSearchItem(title,source){
@@ -4128,7 +4130,7 @@ function openProviderResult(title,source){
     providerSeriesMeta[id]={title:item.title,cover:item.cover,url:item.url};
     location.hash=seriesHash(id);return
   }
-  location.assign(item.url);
+  toast("This title can't be opened right now.");
 }
 async function openGlobalSearchResult(title,source){
   const q=safeText(title,120);if(q.length<2)return;
@@ -4171,13 +4173,6 @@ async function allSourceSearchSection(q){
       ["EZManga",async()=>{const r=await api("/ezmanga/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"])}],
       ["MangaFreak",async()=>{const r=await api("/mangafreak/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://ww3.mangafreak.me"+String(x.path||""))})),"MangaFreak",["ww3.mangafreak.me","mangafreak.me"])}],
       ["Flame Comics",async()=>{const r=await api("/flame/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.id?("https://flamecomics.xyz/series/"+encodeURIComponent(String(x.id))):""})),"Flame Comics",["flamecomics.xyz"])}],
-      ["WeebCentral",async()=>{const r=await api("/wc/search?q="+encoded);return sourceSearchRows(r&&r.items,"WeebCentral",["weebcentral.com"])}],
-      ["Comix.ws",async()=>{const r=await api("/cws/search?q="+encoded);return sourceSearchRows(r&&r.items,"Comix.ws",["comix.ws"])}],
-      ["MangaKC",async()=>{const r=await api("/mc/search?q="+encoded);return sourceSearchRows(r&&r.items,"MangaKC",["mangakc.net"])}],
-      ["Comix.li",async()=>{const r=await api("/cli/search?q="+encoded);return sourceSearchRows(r&&r.items,"Comix.li",["comix.li"])}],
-      ["Comix.st",async()=>{const r=await api("/cst/search?q="+encoded);return sourceSearchRows(r&&r.items,"Comix.st",["comix.st"])}],
-      ["Dynasty Scans",async()=>{const r=await api("/dc/search?q="+encoded);return sourceSearchRows(r&&r.items,"Dynasty Scans",["dynasty-scans.com"])}],
-      ["Kitsu",async()=>{const rows=await kitsuSearch(query,12);return (Array.isArray(rows)?rows:[]).slice(0,8).map(x=>{const id=safeId(x&&x.id),title=safeText(x&&(x.canonical||x.en)||"",160),url=id?"https://kitsu.io/manga/"+encodeURIComponent(id):"",cover=x&&x.posterImage&&(x.posterImage.large||x.posterImage.original||x.posterImage.small)||"";return title&&url?{title,url,source:"Kitsu",cover}:null}).filter(Boolean)}]
     ];
     const pending=await Promise.allSettled(tasks.map(async([name,run])=>({name,items:await run()})));
     const items=[],failed=[];
@@ -4185,24 +4180,24 @@ async function allSourceSearchSection(q){
     cached={at:Date.now(),items,failed};allSourceSearchCache.set(cacheKey,cached);if(allSourceSearchCache.size>30)allSourceSearchCache.delete(allSourceSearchCache.keys().next().value);
   }
   if(!root.isConnected||browse.q!==query)return;
-  const primaryNames=new Set((browse.items||[]).map(m=>nrmT(titleOf(m))).filter(Boolean));
-  const byTitle=new Map();
-  for(const item of cached.items||[]){
-    const key=nrmT(item.title);
-    if(!key||primaryNames.has(key))continue;
-    const existing=byTitle.get(key);
-    if(existing){if(!existing.cover&&item.cover)existing.cover=item.cover;continue}
-    byTitle.set(key,{...item});
-  }
-  const unique=[...byTitle.values()];
-  const cards=unique.map((x,i)=>{
-    const sourceKey=({Comizy:"cz",MangaDex:"md",Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",WeebCentral:"wc","Comix.ws":"cws",MangaKC:"mc","Comix.li":"cli","Comix.st":"cst","Dynasty Scans":"dc",Kitsu:"kitsu"})[x.source]||"src";
-    const sid=("gs-"+sourceKey+"-"+nrmT(x.title).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)).slice(0,72);
-    return posterCard({href:"#/",id:sid,t:x.title,cover:x.cover||"",badge:x.source,left:x.source,right:"",save:false,idx:i,globalSearchTitle:x.title,globalSearchSource:x.source});
+  // One row per source. Only sources readable inside the site are listed.
+  const failed=cached.failed||[];
+  let total=0;
+  const rows=SEARCH_ROWS.map(source=>{
+    const seen=new Set();
+    const list=(cached.items||[]).filter(x=>{const key=x.source===source&&nrmT(x.title);if(!key||seen.has(key))return false;seen.add(key);return true});
+    total+=list.length;
+    const cards=list.map((x,i)=>{
+      const sid=("gs-"+NATIVE_KEYS[source]+"-"+i+"-"+nrmT(x.title).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)).slice(0,72);
+      return posterCard({href:"#/",id:sid,t:x.title,cover:x.cover||"",badge:x.source,left:x.source,right:"",save:false,idx:i,globalSearchTitle:x.title,globalSearchSource:x.source});
+    }).join("");
+    return secRail(source,list.length+(list.length===1?" title":" titles"),cards);
   }).join("");
-  if(cards)grid.insertAdjacentHTML("beforeend",cards);
-  grid.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openGlobalSearchResult(el.dataset.globalTitle,el.dataset.globalSource)})});
-  if(status){status.innerHTML=(browse.items.length||unique.length)?(cached.failed&&cached.failed.length?"Some sources could not be reached: "+esc(cached.failed.join(", "))+".":""):"No matches found. Try another title or spelling.";if(!status.textContent.trim())status.remove()}
+  if(!(browse.items||[]).length&&status)grid.remove();
+  if(rows)(status||grid).insertAdjacentHTML(status?"beforebegin":"afterend",rows);
+  bindRails();
+  root.parentNode.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openGlobalSearchResult(el.dataset.globalTitle,el.dataset.globalSource)})});
+  if(status){status.innerHTML=((browse.items||[]).length||total)?(failed.length?"Some sources could not be reached: "+esc(failed.join(", "))+".":""):"No matches found. Try another title or spelling.";if(!status.textContent.trim())status.remove()}
 }
 
 // ---- Saved / history ----
