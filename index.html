@@ -4132,29 +4132,6 @@ function openProviderResult(title,source){
   }
   toast("This title can't be opened right now.");
 }
-async function openGlobalSearchResult(title,source){
-  const q=safeText(title,120);if(q.length<2)return;
-  try{
-    const query='query($search:String){Page(perPage:12){media(search:$search,type:MANGA'+alRatingArgs()+'){id title{english romaji native} synonyms}}}';
-    const data=await al(query,{search:q},{maxWait:3500,retries:1});
-    const rows=data&&data.Page&&Array.isArray(data.Page.media)?data.Page.media:[];
-    const norm=v=>nrmT(v);
-    const wanted=norm(q);
-    const exact=rows.find(m=>{
-      if(!m||!safeAl(m.id)||!alMediaAllowed(m))return false;
-      const t=m.title||{},names=[t.english,t.romaji,t.native,...(Array.isArray(m.synonyms)?m.synonyms:[])];
-      return names.some(v=>norm(v)===wanted);
-    });
-    if(exact){
-      const id=safeAl(exact.id);
-      const sourceKey=({Comizy:"cz",MangaDex:"md",Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame"})[source]||"";
-      if(sourceKey){st.src=st.src||{};st.src[id]=sourceKey;save()}
-      location.hash=seriesHash(id);return
-    }
-    openProviderResult(title,source);
-  }catch(e){openProviderResult(title,source)}
-}
-
 async function allSourceSearchSection(q){
   const query=safeText(String(q||"").trim(),120);
   if(query.length<2)return;
@@ -4168,7 +4145,7 @@ async function allSourceSearchSection(q){
     const encoded=encodeURIComponent(query);
     const tasks=[
       ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy",key:slug,cover:czCoverImg(x&&x.cover)}:null}).filter(Boolean)}],
-      ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",key:id,cover}:null}).filter(Boolean)}],
+      ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&hasAvailableChapters=true&availableTranslatedLanguage[]=en&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",key:id,cover}:null}).filter(Boolean)}],
       ["Asura",async()=>{const r=await api("/asura/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||(x.slug?("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug))):"")})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"])}],
       ["EZManga",async()=>{const r=await api("/ezmanga/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"])}],
       ["MangaFreak",async()=>{const r=await api("/mangafreak/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://ww3.mangafreak.me"+String(x.path||""))})),"MangaFreak",["ww3.mangafreak.me","mangafreak.me"])}],
@@ -4196,7 +4173,7 @@ async function allSourceSearchSection(q){
   if(!(browse.items||[]).length&&status)grid.remove();
   if(rows)(status||grid).insertAdjacentHTML(status?"beforebegin":"afterend",rows);
   bindRails();
-  root.parentNode.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openGlobalSearchResult(el.dataset.globalTitle,el.dataset.globalSource)})});
+  root.parentNode.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openProviderResult(el.dataset.globalTitle,el.dataset.globalSource)})});
   if(status){status.innerHTML=((browse.items||[]).length||total)?(failed.length?"Some sources could not be reached: "+esc(failed.join(", "))+".":""):"No matches found. Try another title or spelling.";if(!status.textContent.trim())status.remove()}
 }
 
@@ -5644,7 +5621,7 @@ const tabBoard=$("#tab-board");if(tabBoard)tabBoard.onclick=()=>$("#nC").click()
 const tabLibrary=$("#tab-library");if(tabLibrary)tabLibrary.onclick=()=>$("#nB").click();
 const tabHistory=$("#tab-history");if(tabHistory)tabHistory.onclick=()=>$("#nH").click();
 const tabProfile=$("#tab-profile");if(tabProfile)tabProfile.onclick=()=>{if(gUser)toggleAccountMenu();else openAuth()};
-$("#q").oninput=()=>{syncClear();clearTimeout(tm);tm=setTimeout(()=>{const h=location.hash;if(h&&h!=="#/"&&h!=="#"){location.hash="#/"}else{view="home";home()}},400)};
+$("#q").oninput=()=>{syncClear();clearTimeout(tm);tm=setTimeout(()=>{const h=location.hash;if(h&&h!=="#/"&&h!=="#"){location.hash="#/"}else{view="home";home()}},700)};
 $("#q").addEventListener("keydown",e=>{
   if(e.key==="Escape"){e.preventDefault();toggleSearch()}
   else if(e.key==="Enter"){e.preventDefault();clearTimeout(tm);e.target.blur();if(view==="home"){home()}else location.hash="#/"}

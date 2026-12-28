@@ -1364,7 +1364,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("function sourceSearchCover(x,source)"), "provider search results retain verified cover-image metadata");
   assert.ok(app.includes("globalSearchTitle:x.title,globalSearchSource:x.source"), "provider search uses the shared poster-card component");
   assert.ok(app.includes('if(browse.q){ allSourceSearchSection(browse.q); }'), "search launches one unified aggregator, not separate source sections");
-  assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
+  assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&hasAvailableChapters=true&availableTranslatedLanguage[]=en&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
   assert.ok(app.includes('"MangaFreak",["ww3.mangafreak.me","mangafreak.me"]'), "MangaFreak search accepts its actual ww3 host");
   assert.ok(app.includes("async function providerReader(mid,cid,source,ownKey=\"\")"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
   assert.ok(app.includes("src:source"), "provider identity is persisted with reading history");
@@ -1372,8 +1372,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('await providerReader(mid,cid,sourceHint)'), "reader route dispatches provider chapter IDs internally");
   assert.ok(app.includes('base+"/"+rdr.src'), "previous/next chapter navigation preserves the provider route");
   assert.ok(app.includes('data-global-title="'), "external catalog cards are converted to internal Inkroll search actions");
-  assert.ok(app.includes("async function openGlobalSearchResult(title,source)"), "catalog search results resolve to an internal series entry");
-  assert.ok(app.includes('st.src[id]=sourceKey'), "selecting a source search card opens that provider as the active chapter source");
+  assert.ok(app.includes("function openProviderResult(title,source)"), "catalog search results resolve to an internal series entry");
   assert.ok(app.includes("globalSearchTitle?` data-global-title="), "poster-card search results open the matched series in Inkroll");
   assert.ok(proxy.includes('host === "cdn.flamecomics.xyz"'), "Flame search validates its cover CDN");
   assert.ok(proxy.includes("safeHttpsImage(imageRaw, host => host === \"images.mangafreak.me\")"), "MangaFreak search extracts only its approved cover host");

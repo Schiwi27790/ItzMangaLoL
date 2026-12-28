@@ -3953,6 +3953,40 @@ async function cachedPublic(request, env, load) {
   }
 }
 
+// Catalog searches are public and identical for everyone, so a traffic spike
+// reaches each source once per window instead of once per visitor.
+const SEARCH_CACHE_SECONDS = 300;
+const searchInFlight = new Map();
+
+function isSearchRequest(request, url) {
+  if (request.method !== "GET") return false;
+  if (url.pathname === "/manga") return url.searchParams.has("title");
+  return /^\/(?:(?:asura|ezmanga|mangafreak|flame)\/search|cz\/titles\/search)$/.test(url.pathname);
+}
+
+async function cachedSearch(request) {
+  const edge = globalThis.caches?.default;
+  const stored = edge && (await edge.match(request.url).catch(() => null));
+  if (stored) return stored;
+  // Simultaneous visitors with the same query share one upstream request.
+  let pending = searchInFlight.get(request.url);
+  if (!pending) {
+    pending = (async () => {
+      const res = await handleProxy(request);
+      const out = { status: res.status, type: res.headers.get("content-type") || "application/json", body: await res.text() };
+      // Only successful answers are kept; errors are retried by the next visitor.
+      if (edge && res.status === 200 && !/"ok"\s*:\s*false/.test(out.body)) {
+        const copy = new Response(out.body, { headers: { "content-type": out.type, "cache-control": "public, max-age=" + SEARCH_CACHE_SECONDS } });
+        await edge.put(request.url, copy).catch(() => {});
+      }
+      return out;
+    })().finally(() => searchInFlight.delete(request.url));
+    searchInFlight.set(request.url, pending);
+  }
+  const out = await pending;
+  return new Response(out.body, { status: out.status, headers: { "content-type": out.type } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -3968,7 +4002,7 @@ export default {
       // serve the same read-only chapter proxy from this live API worker too so
       // the app can fall back without breaking MangaDex/Comizy/Comix reads.
       if (isProxyPath(url.pathname)) {
-        const proxied = await handleProxy(request);
+        const proxied = isSearchRequest(request, url) ? await cachedSearch(request) : await handleProxy(request);
         return withCors(env, request, proxied);
       }
       let res;
