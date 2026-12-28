@@ -4886,7 +4886,7 @@ async function series(id){
           const wantedTitle=normTitle(q);
           const exactList=list.filter(x=>normTitle(x&&x.title)===wantedTitle||String(x&&x.alternativeTitles||"").split(/[,;|]/).some(name=>normTitle(name)===wantedTitle));
           if(!exactList.length){ezmangares.innerHTML='<div class="smsg">No exact EZManga title match. Try another title or source.</div>';return}
-          ezmangares.innerHTML=list.map(x=>{
+          ezmangares.innerHTML=exactList.map(x=>{
             const slug=safeId(x&&x.slug||""),title=safeText(x&&x.title||"",120);
             return slug?'<button class="srcitem" type="button" data-ezmangaid="'+esc(slug)+'"><span class="srcname">'+esc(title)+'</span></button>':"";
           }).join("");
