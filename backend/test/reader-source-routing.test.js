@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
 
 test("Comizy chapter links and continue-reading preserve the Comizy provider", () => {
-  assert.match(html, /data-c\]\)\.forEach\(b=>b\.onclick=\(\)=>location\.hash="#\/r\/".*?\+"\/cz"\)/);
+  assert.match(html, /safeId\\(b\\.dataset\\.c\\)\\+"\\/cz"/);
   assert.match(html, /go\.onclick=\(\)=>location\.hash="#\/r\/".*?\+"\/cz"/);
 });
 
