@@ -49,6 +49,54 @@ async function readBytesLimited(res, max) {
   return new TextDecoder().decode(buf);
 }
 
+function decodeHtmlAttribute(value) {
+  return String(value || "").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+function unwrapAstro(value, depth = 0) {
+  if (depth > 20 || value == null) return value;
+  if (Array.isArray(value)) {
+    if (value.length === 2 && Number.isInteger(value[0])) return unwrapAstro(value[1], depth + 1);
+    return value.map(item => unwrapAstro(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) out[key] = unwrapAstro(item, depth + 1);
+    return out;
+  }
+  return value;
+}
+function findAstroProp(html, wanted) {
+  const tags = String(html || "").match(/<[^>]*\bprops\s*=\s*(["'])[\s\S]*?\1[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const attr = tag.match(/\bprops\s*=\s*(["'])([\s\S]*?)\1/i);
+    if (!attr || !attr[2].toLowerCase().includes(wanted.toLowerCase())) continue;
+    try {
+      const parsed = unwrapAstro(JSON.parse(decodeHtmlAttribute(attr[2])));
+      const stack = [parsed];
+      let visited = 0;
+      while (stack.length && visited++ < 20000) {
+        const current = stack.pop();
+        if (!current || typeof current !== "object") continue;
+        if (!Array.isArray(current) && Object.prototype.hasOwnProperty.call(current, wanted)) return current[wanted];
+        if (Array.isArray(current)) stack.push(...current);
+        else stack.push(...Object.values(current));
+      }
+    } catch { /* try the next Astro props node */ }
+  }
+  return null;
+}
+async function fetchAsuraPage(path) {
+  const target = "https://asurascans.com" + path;
+  const res = await fetchUpstream(target, {
+    headers: { "User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Referer": "https://asurascans.com/" },
+  }, { allowUrl: exactHostAllowlist("asurascans.com") });
+  if (!res.ok) throw new Error("Asura page returned " + res.status);
+  return readBytesLimited(res, 6 * 1024 * 1024);
+}
+
 function corsHeaders(origin) {
   const h = new Headers({ Vary: "Origin" });
   if (origin && ALLOWED_ORIGINS.has(origin)) h.set("Access-Control-Allow-Origin", origin);
@@ -821,27 +869,24 @@ export async function handleProxy(req, ctx) {
       }
     }
     if (/^\/asura\/series\/[^/]+\/chapters$/.test(u.pathname)) {
-      const afterSlug = u.pathname.substring("/asura/series/".length);
-      const slashIdx = afterSlug.indexOf("/");
-      if (slashIdx < 0) return jsonResponse({ ok: false, error: "invalid chapter lookup" }, 400, cors);
-      const slug = afterSlug.slice(0, slashIdx);
+      const slug = u.pathname.substring("/asura/series/".length).replace(/\/chapters$/, "");
       if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
       try {
-        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters";
-        const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
-        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
-        const ct = contentTypeBase(res);
-        if (!ct || ct !== "application/json") {
-          try { await res.body.cancel(); } catch (e) {}
-          return jsonResponse({ ok: false, error: "Asura chapters returned " + ct }, 502, cors);
-        }
-        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
-        const chapters = JSON.parse(String(bytes));
-        const data = (chapters && chapters.data && Array.isArray(chapters.data)) ? chapters.data.slice(0, 2000) : [];
-        return jsonResponse({ ok: true, data }, 200, cors, { "Cache-Control": "public, max-age=300" });
+        const html = await fetchAsuraPage("/comics/" + encodeURIComponent(slug));
+        const prop = findAstroProp(html, "chapters");
+        const rows = Array.isArray(prop) ? prop : prop && Array.isArray(prop.chapters) ? prop.chapters : [];
+        const data = rows.slice(0, 2000).map(c => ({
+          id: c && c.id != null ? String(c.id) : "",
+          number: c && c.number != null ? String(c.number) : "",
+          title: c && c.title ? String(c.title) : "",
+          created_at: c && c.created_at ? String(c.created_at) : "",
+          is_locked: !!(c && (c.is_locked || c.is_premium)),
+          is_premium: !!(c && (c.is_premium || c.is_locked)),
+          early_access_until: c && c.early_access_until ? String(c.early_access_until) : "",
+        }));
+        return jsonResponse({ ok: true, data }, 200, cors, { "Cache-Control": "public, max-age=120" });
       } catch (e) {
-        return jsonResponse({ ok: false, error: "Asura chapters unreachable" }, 502, cors);
+        return jsonResponse({ ok: false, error: "Asura chapter list unavailable: " + safeText(e && e.message || "", 100) }, 502, cors);
       }
     }
     if (u.pathname.startsWith("/asura/series/") && u.pathname.match(/\/chapters\//)) {
@@ -849,23 +894,24 @@ export async function handleProxy(req, ctx) {
       const parts = afterSlug.split("/");
       if (parts.length < 3) return jsonResponse({ ok: false, error: "invalid chapter lookup" }, 400, cors);
       const slug = parts[0];
-      const chapterNum = parts[2];
-      if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
+      const chapterNumber = parts[2];
+      if (!ASURA_SLUG_RE.test(slug) || !/^\d{1,4}(?:\.\d{1,3})?$/.test(chapterNumber)) {
+        return jsonResponse({ ok: false, error: "invalid chapter identifier" }, 400, cors);
+      }
       try {
-        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters/" + encodeURIComponent(chapterNum);
-        const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
-        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
-        const ct = contentTypeBase(res);
-        if (!ct || ct !== "application/json") {
-          try { await res.body.cancel(); } catch (e) {}
-          return jsonResponse({ ok: false, error: "Asura chapter detail returned " + ct }, 502, cors);
-        }
-        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
-        const chapter = JSON.parse(String(bytes));
-        return jsonResponse({ ok: true, chapter }, 200, cors, { "Cache-Control": "public, max-age=300" });
+        const html = await fetchAsuraPage("/comics/" + encodeURIComponent(slug) + "/chapter/" + encodeURIComponent(chapterNumber));
+        const prop = findAstroProp(html, "pages");
+        const pages = Array.isArray(prop) ? prop : prop && Array.isArray(prop.pages) ? prop.pages : [];
+        const clean = pages.slice(0, 300).map(p => ({
+          url: p && typeof p.url === "string" ? p.url : "",
+          tiles: Array.isArray(p && p.tiles) ? p.tiles.slice(0, 100) : [],
+          tile_cols: Number(p && p.tile_cols) || 0,
+          tile_rows: Number(p && p.tile_rows) || 0,
+        })).filter(p => p.url);
+        if (!clean.length) return jsonResponse({ ok: false, error: "No public pages were embedded in the Asura chapter page" }, 404, cors);
+        return jsonResponse({ ok: true, pages: clean }, 200, cors, { "Cache-Control": "public, max-age=120" });
       } catch (e) {
-        return jsonResponse({ ok: false, error: "Asura chapter detail unreachable" }, 502, cors);
+        return jsonResponse({ ok: false, error: "Asura chapter pages unavailable: " + safeText(e && e.message || "", 100) }, 502, cors);
       }
     }
     if (u.pathname === "/asura/trending") {
