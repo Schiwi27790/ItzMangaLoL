@@ -1369,6 +1369,14 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("async function providerReader(mid,cid,source,ownKey=\"\")"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
   assert.ok(app.includes("chapterId:safeId(c.id)||\"\""), "Asura feed preserves the upstream chapter record ID separately from its displayed chapter number");
   assert.ok(app.includes("encodeURIComponent(chapterId)"), "Asura page requests use the upstream chapter ID, not the displayed chapter number");
+  assert.ok(app.includes("function findProviderChapter(feed,cid,source)"), "Asura chapter lookup supports normalized chapter numbers");
+  assert.ok(app.includes("delete asuraFeeds[key]"), "a missing Asura chapter triggers one fresh chapter-list request before failing");
+  const findFn = app.match(/function findProviderChapter\(feed,cid,source\)\{[\s\S]*?\n\}/)[0];
+  const findChapter = vm.runInNewContext(`(${findFn})`, {});
+  const fixture = [{ id: "as-151.0", ch: "151.0", chapterId: "upstream-151" }];
+  assert.equal(findChapter(fixture, "as-151", "asura"), fixture[0], "Asura chapter number formatting differences still resolve the selected chapter");
+  assert.equal(findChapter(fixture, "as-152", "asura"), null, "Asura fallback never substitutes a different chapter");
+
   assert.ok(app.includes("src:source"), "provider identity is persisted with reading history");
   assert.ok(app.includes('?"/"+source:""'), "Continue Reading routes restore the original provider reader");
   assert.ok(app.includes('await providerReader(mid,cid,sourceHint)'), "reader route dispatches provider chapter IDs internally");
