@@ -685,7 +685,7 @@ fixtures.feeds.set("abe0bb3b-a05e-4602-aa4f-578e0b962cf9", [
   { cid: "s1", ch: "1", at: "2026-12-14T00:00:00Z" },
 ]);
 
-test("series page shows MangaDex chapters even when stored source is an empty Comix.li feed", async () => {
+test("series page excludes MangaDex chapters when the stored Comix.li feed is empty", async () => {
   const sandbox = makeSandbox();
   const ctx = vm.createContext(sandbox);
   vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
@@ -702,9 +702,10 @@ test("series page shows MangaDex chapters even when stored source is an empty Co
   const result = await vm.runInContext(driver, ctx, { filename: "driver-series.js", timeout: 30000 });
   assert.ok(result.html.includes("The Stellar Swordmaster"), "series metadata rendered");
   assert.ok(result.html.includes("chapter-source-tabs"), "chapter source tabs rendered");
-  assert.ok(result.html.includes("Chapter 2"), "MangaDex chapter rendered");
-  assert.ok(!result.html.includes("No readable chapters found"), "empty Comix.li source does not hide chapters");
+  assert.ok(!result.html.includes("Chapter 2"), "MangaDex chapter is not offered as a reader chapter");
+  assert.ok(result.html.includes("No readable chapters found"), "empty supported providers show the empty state");
   assert.ok(!/data-list-source="comix"/.test(result.html), "empty Comix.li tab hidden");
+  assert.ok(!/data-list-source="md"/.test(result.html), "MangaDex chapter tab is removed");
 });
 
 // ---- Saved-series latest map (newest-first, no stale regression, batched saves)
