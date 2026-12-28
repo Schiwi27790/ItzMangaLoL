@@ -1399,3 +1399,10 @@ test("chapter reader prioritizes initial pages without changing source image URL
   assert.match(app, /loading="\$\{k<3\?"eager":"lazy"\}"/, "only the first three pages are eager-loaded");
   assert.doesNotMatch(app, /(?:imgix|cloudinary|images\.weserv\.nl)/i, "reader image URLs are not rewritten through lossy image services");
 });
+
+
+test("Asura empty page responses fail safely without referencing undeclared state", () => {
+  const app = extractMainScript();
+  assert.match(app, /if\(!rawPages\.length\)throw new Error\("Asura returned no readable pages/);
+  assert.doesNotMatch(app, /data\.is_locked\s*\|\|\s*data\.is_premium/, "providerReader must not read an undeclared data variable");
+});
