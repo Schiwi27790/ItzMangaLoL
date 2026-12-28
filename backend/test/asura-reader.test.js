@@ -35,7 +35,8 @@ test("Asura chapter and page extraction uses the public Astro page props", async
     assert.equal(chapterJson.ok, true);
     assert.equal(chapterJson.pages[0].url, "https://cdn.asurascans.com/pages/151-1.jpg");
     assert.deepEqual(chapterJson.pages[0].tiles, [1, 0, 3, 2]);
-    assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8")));\n    assert.ok(requests.some(url => url.startsWith("https://www.asurascans.com/")), "trusted Asura redirects are followed");
+    assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8")));
+    assert.ok(requests.some(url => url.startsWith("https://www.asurascans.com/")), "trusted Asura redirects are followed");
     assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8/chapter/151")));
   } finally {
     globalThis.fetch = oldFetch;
