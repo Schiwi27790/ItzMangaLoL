@@ -4454,32 +4454,30 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
 }
 function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[],ezmangaFeed=[],mangafreakFeed=[],flameFeed=[]){
   const byChapter=new Map();
-  for(const c of (Array.isArray(mdFeed)?mdFeed:[])){
-    const key=chKey(c&&c.ch);if(!key)continue;
-    byChapter.set(key,{...c,src:"md",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"md"}))});
-  }
-  for(const c of (Array.isArray(czFeed)?czFeed:[])){
-    const key=chKey(c&&c.ch);if(!key)continue;
-    byChapter.set(key,{...c,src:"cz",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"cz"}))});
-  }
-  // Comix.li has the most complete English feed for The Stellar Swordmaster.
-  for(const c of (Array.isArray(comixFeed)?comixFeed:[])){
-    const key=chKey(c&&c.ch);if(!key)continue;
-    byChapter.set(key,{...c,src:"comix",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"comix"}))});
-  }
-  // Asura only fills chapters the other sources don't have.
-  for(const c of asuraFeed){
-    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
-  }
-  for(const c of ezmangaFeed){
-    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
-  }
-  for(const c of mangafreakFeed){
-    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
-  }
-  for(const c of flameFeed){
-    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
-  }
+  const add=(c,source)=>{
+    const key=chKey(c&&c.ch);if(!key)return;
+    const incomingVersions=(Array.isArray(c.versions)&&c.versions.length?c.versions:[c]).map(v=>({...v,src:source}));
+    const existing=byChapter.get(key);
+    if(!existing){byChapter.set(key,{...c,src:source,versions:incomingVersions});return}
+    const versions=[...(Array.isArray(existing.versions)?existing.versions:[]),...incomingVersions];
+    const unique=new Map();
+    for(const v of versions){
+      const vk=String(v.src||"")+"|"+String(v.id||v.url||v.grp||"");
+      if(!unique.has(vk))unique.set(vk,v);
+    }
+    const merged=[...unique.values()];
+    const dated=merged.map(v=>({v,ms:Date.parse(String(v.at||""))})).filter(x=>Number.isFinite(x.ms)).sort((a,b)=>b.ms-a.ms);
+    const latestAt=dated.length?String(dated[0].v.at||""):(existing.at||c.at||"");
+    byChapter.set(key,{...existing,at:latestAt,versions:merged});
+  };
+  for(const c of (Array.isArray(mdFeed)?mdFeed:[]))add(c,"md");
+  for(const c of (Array.isArray(czFeed)?czFeed:[]))add(c,"cz");
+  // Keep Comix.li's chapter as the preferred reader target while retaining all source timestamps.
+  for(const c of (Array.isArray(comixFeed)?comixFeed:[]))add(c,"comix");
+  for(const c of (Array.isArray(asuraFeed)?asuraFeed:[]))add(c,"asura");
+  for(const c of (Array.isArray(ezmangaFeed)?ezmangaFeed:[]))add(c,"ezmanga");
+  for(const c of (Array.isArray(mangafreakFeed)?mangafreakFeed:[]))add(c,"mangafreak");
+  for(const c of (Array.isArray(flameFeed)?flameFeed:[]))add(c,"flame");
   return [...byChapter.values()].sort(chOrder);
 }
 
