@@ -4572,11 +4572,11 @@ async function series(id){
     }
     if(providerMapChanged)save();
     ext=await settleWithin(extP,mdFeed.length?1200:2500,[]);
-    const allFeed=mergeChapterFeeds(mdFeed,czFeed,comixFeed,asuraFeed,ezmangaFeed,mangafreakFeed,flameFeed);
+    const allFeed=mergeChapterFeeds(czFeed,comixFeed,asuraFeed,ezmangaFeed,mangafreakFeed,flameFeed);
     const preferredSrc=storedSrc(id);
-    const selectedSrc=(preferredSrc==="cz"&&czFeed.length)||(preferredSrc==="md"&&mdFeed.length)||(preferredSrc==="comix"&&comixFeed.length)||(preferredSrc==="asura"&&asuraFeed.length)||(preferredSrc==="ezmanga"&&ezmangaFeed.length)||(preferredSrc==="mangafreak"&&mangafreakFeed.length)||(preferredSrc==="flame"&&flameFeed.length)?preferredSrc:"all";
-    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:selectedSrc==="comix"?comixFeed:selectedSrc==="asura"?asuraFeed:selectedSrc==="ezmanga"?ezmangaFeed:selectedSrc==="mangafreak"?mangafreakFeed:selectedSrc==="flame"?flameFeed:allFeed;
-    const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":asuraFeed.length?"asura":ezmangaFeed.length?"ezmanga":mangafreakFeed.length?"mangafreak":flameFeed.length?"flame":""):selectedSrc;
+    const selectedSrc=(preferredSrc==="cz"&&czFeed.length)||(preferredSrc==="comix"&&comixFeed.length)||(preferredSrc==="asura"&&asuraFeed.length)||(preferredSrc==="ezmanga"&&ezmangaFeed.length)||(preferredSrc==="mangafreak"&&mangafreakFeed.length)||(preferredSrc==="flame"&&flameFeed.length)?preferredSrc:"all";
+    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="comix"?comixFeed:selectedSrc==="asura"?asuraFeed:selectedSrc==="ezmanga"?ezmangaFeed:selectedSrc==="mangafreak"?mangafreakFeed:selectedSrc==="flame"?flameFeed:allFeed;
+    const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length?"cz":asuraFeed.length?"asura":ezmangaFeed.length?"ezmanga":mangafreakFeed.length?"mangafreak":flameFeed.length?"flame":""):selectedSrc;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
@@ -4591,7 +4591,7 @@ async function series(id){
     const officials=officialLinks(m),totalCh=safeNum(m.chapters);
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
     const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from the connected sources. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
-    const combinedList=[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · ");
+    const combinedList=[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":""].filter(Boolean).join(" · ");
     const srcNote=(czFeed.length||mdFeed.length||comixFeed.length||asuraFeed.length||ezmangaFeed.length||mangafreakFeed.length||flameFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":selectedSrc==="asura"?"Asura":selectedSrc==="ezmanga"?"EZManga":selectedSrc==="mangafreak"?"MangaFreak":selectedSrc==="flame"?"Flame Comics":selectedSrc==="comix"?"Comix.li":"All sources"}</span><span>${selectedSrc==="all"?"Combined list: "+[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":"",asuraFeed.length?"Asura":"",ezmangaFeed.length?"EZManga":""].filter(Boolean).join(" · "):selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":selectedSrc==="asura"?"Showing chapters supplied by Asura; open chapters on Asura.":selectedSrc==="ezmanga"?"Showing chapters supplied by EZManga; open chapters on EZManga.":selectedSrc==="mangafreak"?"Showing chapters supplied by MangaFreak; open chapters on MangaFreak.":selectedSrc==="flame"?"Showing chapters supplied by Flame Comics; open chapters on Flame Comics.":selectedSrc==="comix"?"Showing chapters supplied by Comix.li; open chapters on Comix.li.":"Combined chapter sources."}</span></p>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on the connected sources yet. Use the official links to read it at the source.":"No readable English chapters were found on the connected sources for this series."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)}${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
@@ -4641,7 +4641,7 @@ async function series(id){
       <div class="chapter-source-tabs" role="group" aria-label="Chapter list source">
         <button class="chip${selectedSrc==="all"?" on":""}" type="button" data-list-source="all">All sources</button>
         ${czFeed.length?`<button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy (${czFeed.length})</button>`:""}
-        ${mdFeed.length?`<button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex (${mdFeed.length})</button>`:""}
+        
         ${comixFeed.length?`<button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li (${comixFeed.length})</button>`:""}
         ${asuraFeed.length?`<button class="chip${selectedSrc==="asura"?" on":""}" type="button" data-list-source="asura">Asura (${asuraFeed.length})</button>`:`<button class="chip" type="button" id="asuratab">Asura</button>`}
         ${ezmangaFeed.length?`<button class="chip${selectedSrc==="ezmanga"?" on":""}" type="button" data-list-source="ezmanga">EZManga (${ezmangaFeed.length})</button>`:`<button class="chip" type="button" id="ezmangatab">EZManga</button>`}
@@ -4654,7 +4654,7 @@ async function series(id){
         <div class="srcnow">
           <span>Chapter list: <b>${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":selectedSrc==="asura"?"Asura":selectedSrc==="ezmanga"?"EZManga":selectedSrc==="mangafreak"?"MangaFreak":selectedSrc==="flame"?"Flame Comics":"Comix.li"}</b></span>
           <div class="srcacts">
-            ${mdFeed.length?`<button class="btn ghost" type="button" id="srcmd"${src==="md"?" disabled":""}>Use MangaDex</button>`:""}
+            
             ${czFeed.length?`<button class="btn ghost" type="button" id="srccz"${src==="cz"?" disabled":""}>Use Comizy</button>`:""}
             ${comixFeed.length?`<button class="btn ghost" type="button" id="srccomix"${src==="comix"?" disabled":""}>Use Comix.li</button>`:""}
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
@@ -4668,14 +4668,14 @@ async function series(id){
         <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
         <div id="srcbox" class="srcbox"${!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length?"":" hidden"}>
           <div class="srctabs">
-            <button class="chip" type="button" data-srctab="md">MangaDex</button>
+            
             <button class="chip" type="button" data-srctab="cz">Comizy</button>
             <button class="chip" type="button" data-srctab="asura">Asura</button>
             <button class="chip" type="button" data-srctab="ezmanga">EZManga</button>
             <button class="chip" type="button" data-srctab="mangafreak">MangaFreak</button>
             <button class="chip" type="button" data-srctab="flame">Flame Comics</button>
           </div>
-          <div data-srcpane="md"${src==="cz"||src==="asura"||src==="ezmanga"?" hidden":""}>
+          <div data-srcpane="md" hidden>
             <p class="srchint">Search MangaDex and pick the right entry to use its chapters.${md?" This replaces the automatic match for this series.":""}</p>
             <div class="srcrow"><input id="srcq" type="search" placeholder="MangaDex title…" autocomplete="off" aria-label="Search MangaDex"><button class="btn primary" id="srcgo" type="button">Search</button></div>
             <div id="srcres" class="srcres"></div>
@@ -4745,11 +4745,11 @@ async function series(id){
     };
     app.querySelectorAll("[data-list-source]").forEach(b=>b.onclick=()=>{
       const next=b.dataset.listSource;
-      if(!["all","cz","md","comix","asura","ezmanga","mangafreak","flame"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
+      if(!["all","cz","comix","asura","ezmanga","mangafreak","flame"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
       st.src=st.src||{};
       if(next==="all")delete st.src[id];else st.src[id]=next;
       save();
-      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:next==="comix"?comixFeed:next==="asura"?asuraFeed:next==="ezmanga"?ezmangaFeed:next==="mangafreak"?mangafreakFeed:next==="flame"?flameFeed:allFeed;
+      const nextFeed=next==="cz"?czFeed:next==="comix"?comixFeed:next==="asura"?asuraFeed:next==="ezmanga"?ezmangaFeed:next==="mangafreak"?mangafreakFeed:next==="flame"?flameFeed:allFeed;
       const list=app.querySelector(".chapter-source-tabs");
       if(list)list.querySelectorAll("[data-list-source]").forEach(x=>x.classList.toggle("on",x.dataset.listSource===next));
       const count=app.querySelector(".chaphead .pill-count");
@@ -4771,12 +4771,11 @@ async function series(id){
       app.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{
         const c=nextFeed.find(v=>v.id===safeId(x.dataset.c));
         if(c&&c.src==="comix"){openSeriesChapter(c);return}
-        location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&["asura","ezmanga","mangafreak","flame"].includes(c.src)?c.src:c&&c.src==="cz"?"cz":"md");
+        location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&["asura","ezmanga","mangafreak","flame"].includes(c.src)?c.src:c&&c.src==="cz"?"cz":"");
       });
       const srcLabel=app.querySelector(".srcnow b");
       if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":next==="asura"?"Asura":next==="ezmanga"?"EZManga":next==="mangafreak"?"MangaFreak":next==="flame"?"Flame Comics":"Comix.li";
-      const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcComixBtn=$("#srccomix"),srcAutoBtn=$("#srcauto");
-      if(srcMdBtn)srcMdBtn.disabled=next==="md";
+      const srcCzBtn=$("#srccz"),srcComixBtn=$("#srccomix"),srcAutoBtn=$("#srcauto");
       if(srcCzBtn)srcCzBtn.disabled=next==="cz";
       if(srcComixBtn)srcComixBtn.disabled=next==="comix";
       if(srcAutoBtn)srcAutoBtn.hidden=next==="all";
@@ -4786,8 +4785,8 @@ async function series(id){
     if (syncEnabled() && !myProfilePublicId) fetchMyProfilePrivacy().catch(()=>{});
     initComments(id);
     initCommentDelete();
-    const go=$("#go");if(go)go.onclick=()=>{if(cont&&cont.src==="comix"){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont&&["asura","ezmanga","mangafreak","flame"].includes(cont.src)?cont.src:cont&&cont.src==="cz"?"cz":"md")};
-    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&c.src==="comix"){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&["asura","ezmanga","mangafreak","flame"].includes(c.src)?c.src:c&&c.src==="cz"?"cz":"md")});
+    const go=$("#go");if(go)go.onclick=()=>{if(cont&&cont.src==="comix"){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont&&["asura","ezmanga","mangafreak","flame"].includes(cont.src)?cont.src:cont&&cont.src==="cz"?"cz":"")};
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&c.src==="comix"){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&["asura","ezmanga","mangafreak","flame"].includes(c.src)?c.src:c&&c.src==="cz"?"cz":"")});
     const srcBtn=$("#srcbtn"),srcBox=$("#srcbox"),srcQ=$("#srcq"),srcGo=$("#srcgo"),srcRes=$("#srcres");
     const setSrcPane=k=>{
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.classList.toggle("on",b.dataset.srctab===k));
@@ -4797,7 +4796,7 @@ async function series(id){
       srcQ.value=safeText(t,120);
       const czq=$("#czq"),czgo=$("#czgo"),czres=$("#czres");
       if(czq)czq.value=safeText(t,120);
-      setSrcPane(src==="cz"||src==="asura"||src==="ezmanga"||src==="mangafreak"||src==="flame"?src:"md");
+      setSrcPane(src==="cz"||src==="asura"||src==="ezmanga"||src==="mangafreak"||src==="flame"?src:"cz");
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.onclick=()=>setSrcPane(b.dataset.srctab));
       const doSrc=async()=>{
         const q=safeText(srcQ.value.trim(),120);if(!q)return;
@@ -4940,7 +4939,7 @@ async function series(id){
         srcBox.scrollIntoView({block:"nearest"});
       };
       // When both automatic providers are empty, expose the manual source matcher immediately.
-      if(!mdFeed.length&&!czFeed.length)doSrc();
+      if(!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length&&!mangafreakFeed.length&&!flameFeed.length)doCz();
     }
     const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
     if(srcMdBtn)srcMdBtn.onclick=()=>app.querySelector('[data-list-source="md"]')?.click();
