@@ -5273,10 +5273,15 @@ async function providerReader(mid,cid,source,ownKey=""){
     }
     if(!result||result.ok===false)throw new Error(safeText(result&&result.error||"Source chapter unavailable",160));
     const imageHost=source==="asura"?"cdn.asurascans.com":source==="ezmanga"?"media.ezmanga.org":source==="mangafreak"?"images.mangafreak.me":"cdn.flamecomics.xyz";
-    const pages=source==="md"?rawPages:rawPages.slice(0,300).map(raw=>{
+    const pageItems=(source==="md"?rawPages.map(url=>({url})):rawPages.slice(0,300).map(raw=>{
       const rawUrl=source==="asura"&&raw&&typeof raw==="object"?raw.url:raw;
-      try{const u=new URL(String(rawUrl||""));if(u.protocol!=="https:"||u.hostname!==imageHost)return "";return API_FALLBACK+"/img?u="+encodeURIComponent(u.href)}catch(e){return ""}
-    }).filter(Boolean);
+      try{
+        const u=new URL(String(rawUrl||""));
+        if(u.protocol!=="https:"||u.hostname!==imageHost)return null;
+        return {url:API_FALLBACK+"/img?u="+encodeURIComponent(u.href),tiles:source==="asura"&&raw&&Array.isArray(raw.tiles)?raw.tiles:[],tileCols:source==="asura"&&raw?Number(raw.tile_cols)||0:0,tileRows:source==="asura"&&raw?Number(raw.tile_rows)||0:0};
+      }catch(e){return null}
+    })).filter(x=>x&&x.url);
+    const pages=pageItems.map(x=>x.url);
     if(!pages.length)throw new Error("No readable pages were returned by "+source);
     const meta=ownKey?null:cachedMedia(mid)||favAsMedia(st.fav[mid]||{}),title=safeText(ownKey?(providerSeriesMeta[mid]?.title||"Manga"):titleOf(meta)||st.fav[mid]?.t||"Manga",160);
     const label=safeText(c.ch||result.number||"",20).trim();
@@ -5288,10 +5293,43 @@ async function providerReader(mid,cid,source,ownKey=""){
     updateOriginalChapterLink(null,label,c.url);
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
-    $("#pg").innerHTML=pages.map((u,k)=>'<img loading="'+(k<3?"eager":"lazy")+'" decoding="async" fetchpriority="'+(k<2?"high":"auto")+'" alt="Page '+(k+1)+'" referrerpolicy="no-referrer" src="'+esc(u)+'">').join("")+
+    $("#pg").innerHTML=pages.map((u,k)=>{
+      const item=pageItems[k]||{};
+      const tileAttrs=source==="asura"&&item.tiles&&item.tiles.length?' data-asura-tiles="'+esc(JSON.stringify(item.tiles))+'" data-tile-cols="'+item.tileCols+'" data-tile-rows="'+item.tileRows+'"':"";
+      return '<img loading="'+(k<3?"eager":"lazy")+'" decoding="async" fetchpriority="'+(k<2?"high":"auto")+'"'+tileAttrs+' alt="Page '+(k+1)+'" referrerpolicy="no-referrer" src="'+esc(u)+'">';
+    }).join("")+
       chapterFooterHtml()+
       (ownKey?"":'<div class="chapter-comments" id="chapterComments"><div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div><div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>'+
       (gUser?'<div class="comment-composer"><textarea id="chapterCommentBody" placeholder="Write a comment…" maxlength="'+MAX_COMMENT_BODY+'"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="chapterCommentPost" type="button">Post</button></div></div>':'<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="chapterCommentAuth" type="button">Login / Register</button></div>')+'</div>');
+    if(source==="asura"){
+      const decodeTileImage=img=>{
+        if(!img||img.dataset.tilesDecoded==="1")return;
+        let tiles=[];try{tiles=JSON.parse(img.dataset.asuraTiles||"[]")}catch(e){}
+        const cols=Number(img.dataset.tileCols)||0,rows=Number(img.dataset.tileRows)||0;
+        if(!tiles.length||cols<1||rows<1||tiles.length!==cols*rows||!img.naturalWidth||!img.naturalHeight)return;
+        const tileW=Math.floor(img.naturalWidth/cols),tileH=Math.floor(img.naturalHeight/rows);
+        if(!tileW||!tileH)return;
+        const canvas=document.createElement("canvas");canvas.width=tileW*cols;canvas.height=tileH*rows;
+        const ctx=canvas.getContext("2d");if(!ctx)return;
+        try{
+          for(let i=0;i<tiles.length;i++){
+            const target=Number(tiles[i]);if(!Number.isInteger(target)||target<0||target>=tiles.length)return;
+            const sx=(i%cols)*tileW,sy=Math.floor(i/cols)*tileH;
+            const dx=(target%cols)*tileW,dy=Math.floor(target/cols)*tileH;
+            ctx.drawImage(img,sx,sy,tileW,tileH,dx,dy,tileW,tileH);
+          }
+          canvas.toBlob(blob=>{
+            if(!blob||!img.isConnected)return;
+            const objectUrl=URL.createObjectURL(blob);
+            img.dataset.tilesDecoded="1";img.dataset.tileObjectUrl=objectUrl;img.src=objectUrl;
+          },"image/png");
+        }catch(e){}
+      };
+      $("#pg").querySelectorAll("img[data-asura-tiles]").forEach(img=>{
+        img.addEventListener("load",()=>decodeTileImage(img),{once:true});
+        if(img.complete&&img.naturalWidth)decodeTileImage(img);
+      });
+    }
     const prevH=(canUseLibrary()&&st.hist[mid]&&typeof st.hist[mid]==="object")?st.hist[mid]:null;
     restoreP=(prevH&&prevH.cid===cid&&Number.isFinite(prevH.p)&&prevH.p>0.01&&prevH.p<0.99)?prevH.p:0;
     userTouched=false;pSaveAt=0;$("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
