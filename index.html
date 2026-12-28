@@ -2017,7 +2017,7 @@ function savedCard(id,x,kind,resume,idx=-1){
   const left=isHist?"Reading":(ch?status:"");
   const right=isHist?agoMs(x.at):"";
   const cid=safeId(x.cid);
-  const source=isHist&&["asura","ezmanga","mangafreak","flame","cz","md"].includes(String(x.src||""))?String(x.src):"";
+  const source=isHist&&["asura","ezmanga","mangafreak","flame","cz"].includes(String(x.src||""))?String(x.src):"";
   const href=(isHist&&resume&&cid)?`#/r/${encodeURIComponent(sid)}/${encodeURIComponent(cid)}${source?"/"+source:""}`:`#/m/${encodeURIComponent(sid)}`;
   return posterCard({href,id:sid,t,cover,badge,ch,left,right,idx});
 }
@@ -5064,7 +5064,7 @@ async function czSeries(slug){
       ${chsHtml}${emptyCh}
     </div>`;
     $("#bk").onclick=()=>location.hash="#/m/"+sl;
-    const go=$("#go");if(go&&cont)go.onclick=()=>location.hash="#/r/"+sl+"/"+safeId(cont.id);
+    const go=$("#go");if(go&&cont)go.onclick=()=>location.hash="#/r/"+sl+"/"+safeId(cont.id)+"/cz";
     const sv=$("#sv");
     if(sv)sv.onclick=()=>{
       if(!canUseLibrary()){openAuth();return}
@@ -5372,7 +5372,7 @@ async function reader(mid,cid,sourceHint=""){
     let src=sourceHint==="cz"?"cz":(pref==="cz"&&czId?"cz":"");
     if(!src){
       if(czId)src="cz";
-      else if(md&&isUUID)src="md";
+      
       else if(!isUUID){
         const cm=await czMatch(mid,m).catch(()=>null);
         if(cm&&safeId(cm.id)){czId=cm.id;st.cz=st.cz||{};st.cz[mid]=czId;st.src=st.src||{};st.src[mid]="cz";save();src="cz"}
