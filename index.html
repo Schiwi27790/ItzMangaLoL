@@ -2633,8 +2633,9 @@ async function getComixFeed(alId,fresh=false){
   return comixFeeds[key]=out;
 }
 const asuraFeeds={};
-async function getAsuraFeed(slug){
+async function getAsuraFeed(slug,fresh=false){
   slug=safeId(slug);if(!slug)return[];
+  if(fresh)delete asuraFeeds[slug];
   if(asuraFeeds[slug])return asuraFeeds[slug];
   const path="/asura/series/"+encodeURIComponent(slug);
   const [r,d]=await Promise.all([api(path+"/chapters"),api(path).catch(()=>null)]);
@@ -2668,9 +2669,10 @@ async function asuraMatch(id,m){
   return null;
 }
 const mangaFreakFeeds={};
-async function getMangaFreakFeed(path){
+async function getMangaFreakFeed(path,fresh=false){
   path=String(path||"");
   if(!/^\/(?:Manga|manga)\/[a-z0-9_/-]{1,220}\/?$/i.test(path)||path.includes(".."))return[];
+  if(fresh)delete mangaFreakFeeds[path];
   if(mangaFreakFeeds[path])return mangaFreakFeeds[path];
   const r=await api("/mangafreak/series?path="+encodeURIComponent(path));
   if(!r||!r.ok||!Array.isArray(r.chapters))return[];
@@ -2687,8 +2689,9 @@ async function getMangaFreakFeed(path){
   return out;
 }
 const flameFeeds={};
-async function getFlameFeed(id){
+async function getFlameFeed(id,fresh=false){
   id=safeId(id);if(!/^\d{1,12}$/.test(id))return[];
+  if(fresh)delete flameFeeds[id];
   if(flameFeeds[id])return flameFeeds[id];
   const r=await api("/flame/series/"+encodeURIComponent(id)+"/chapters");
   if(!r||!r.ok||!Array.isArray(r.items))return[];
@@ -2729,8 +2732,9 @@ async function flameMatch(id,m){
   return null;
 }
 const ezmangaFeeds={};
-async function getEzmangaFeed(slug){
+async function getEzmangaFeed(slug,fresh=false){
   slug=safeId(slug);if(!slug)return[];
+  if(fresh)delete ezmangaFeeds[slug];
   if(ezmangaFeeds[slug])return ezmangaFeeds[slug];
   const first=await api("/ezmanga/series/"+encodeURIComponent(slug)+"/chapters?page=1");
   if(!first||!first.ok||!Array.isArray(first.data))return[];
@@ -3886,6 +3890,51 @@ if(typeof document!=="undefined"&&document.addEventListener){
 }
 
 // ---- Home ----
+function hotTimestampMs(value){
+  const raw=String(value||"").trim();
+  if(!raw)return 0;
+  const direct=Date.parse(raw);if(Number.isFinite(direct))return direct;
+  const rel=raw.match(/^(\\d+)\\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks)\\s+ago$/i);
+  if(!rel)return 0;
+  const n=Number(rel[1]),unit=rel[2].toLowerCase();
+  const factor=/^(m|min|mins|minute|minutes)$/.test(unit)?60000:/^(h|hr|hrs|hour|hours)$/.test(unit)?3600000:/^(d|day|days)$/.test(unit)?86400000:604800000;
+  return Date.now()-n*factor;
+}
+async function hotMappedSourceUpdate(m){
+  const id=safeAl(m&&m.id);if(!id)return null;
+  const jobs=[];
+  const cz=safeId((st.cz||{})[id]||"");if(cz)jobs.push(()=>getCzFeed(cz,true));
+  const as=safeId((st.asura||{})[id]||"");if(as)jobs.push(()=>getAsuraFeed(as,true));
+  const ez=safeId((st.ezmanga||{})[id]||"");if(ez)jobs.push(()=>getEzmangaFeed(ez,true));
+  const mf=String((st.mangafreak||{})[id]||"");if(mf)jobs.push(()=>getMangaFreakFeed(mf,true));
+  const fl=safeId((st.flame||{})[id]||"");if(fl)jobs.push(()=>getFlameFeed(fl,true));
+  if(COMIX_KNOWN_TITLES[id])jobs.push(()=>getComixFeed(id,true));
+  if(!jobs.length)return null;
+  const feeds=await Promise.all(jobs.map(run=>run().catch(()=>[])));
+  const candidates=[];
+  for(const feed of feeds)for(const c of (Array.isArray(feed)?feed:[])){
+    const ms=hotTimestampMs(c&&c.at);
+    if(ms)candidates.push({ch:safeText(c.ch||"",20),at:String(c.at),ms});
+  }
+  candidates.sort((a,b)=>b.ms-a.ms);
+  return candidates[0]||null;
+}
+async function applyHotSourceTimestamps(items,updateById){
+  const out=[];
+  for(let i=0;i<items.length;i+=4){
+    const batch=items.slice(i,i+4);
+    const mapped=await Promise.all(batch.map(m=>hotMappedSourceUpdate(m)));
+    batch.forEach((m,j)=>{
+      const id=safeAl(m&&m.id),global=updateById.get(id),saved=st.upd&&st.upd[id];
+      const choices=[global,saved].filter(x=>x&&x.at).map(x=>({u:x,ms:hotTimestampMs(x.at)})).filter(x=>x.ms);
+      if(mapped[j])choices.push({u:mapped[j],ms:mapped[j].ms});
+      choices.sort((a,b)=>b.ms-a.ms);
+      const u=choices.length?choices[0].u:null;
+      out.push(u?{...m,__upd:{...u,src:u.src||"all"}}:m);
+    });
+  }
+  return out;
+}
 function spotlightItem(m){
   if(!m)return null;
   let id="",t="",cover="",href="",meta=[],external=false,canSave=true;
@@ -3966,7 +4015,7 @@ async function home(reset=true){
         await hotP;
         const updateFeed=await hotUpdateP;
         const updateById=new Map((updateFeed&&Array.isArray(updateFeed.items)?updateFeed.items:[]).filter(x=>safeAl(x&&x.id)&&x.__upd&&x.__upd.at).map(x=>[safeAl(x.id),x.__upd]));
-        media=hot.items.map(m=>{const u=updateById.get(safeAl(m&&m.id))||(st.upd&&st.upd[safeAl(m&&m.id)]);return u?{...m,__upd:u}:m;});
+        media=await applyHotSourceTimestamps(hot.items,updateById);
       }catch(e){latestErr=e;console.error("Hot updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
