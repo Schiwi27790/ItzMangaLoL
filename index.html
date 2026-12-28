@@ -4081,7 +4081,13 @@ async function communitySearchSection(q){
 // connected chapter-provider catalog so titles absent from AniList are still
 // discoverable. Provider results open their own series pages when no native
 // ItzMangaLoL series mapping exists.
-const allSourceSearchCache=new Map();
+// Results are saved on the visitor's device so repeat searches cost no requests.
+const SEARCH_SAVE_MS=6*36e5,SEARCH_SAVE_KEY="itzmangalol_search_v1";
+const allSourceSearchCache=new Map((()=>{try{const v=JSON.parse(localStorage.getItem(SEARCH_SAVE_KEY)||"[]");return Array.isArray(v)?v.filter(e=>Array.isArray(e)&&e[1]&&Array.isArray(e[1].items)&&Date.now()-e[1].at<SEARCH_SAVE_MS):[]}catch(e){return []}})());
+function saveSearchCache(){
+  while(allSourceSearchCache.size>60)allSourceSearchCache.delete(allSourceSearchCache.keys().next().value);
+  try{localStorage.setItem(SEARCH_SAVE_KEY,JSON.stringify([...allSourceSearchCache]))}catch(e){}
+}
 function trustedSearchHref(value,hosts){
   try{
     const u=new URL(String(value||""));
@@ -4139,42 +4145,63 @@ async function allSourceSearchSection(q){
   const grid=root&&root.querySelector("#search-results-grid");
   const status=root&&root.querySelector("#search-results-status");
   if(!root||!grid)return;
-  const cacheKey=contentScopeKey()+"|"+query.toLowerCase();
-  let cached=allSourceSearchCache.get(cacheKey);
-  if(!cached||Date.now()-cached.at>180000){
-    const encoded=encodeURIComponent(query);
-    const tasks=[
+  const encoded=encodeURIComponent(query);
+  const tasks=new Map([
       ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy",key:slug,cover:czCoverImg(x&&x.cover)}:null}).filter(Boolean)}],
       ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&hasAvailableChapters=true&availableTranslatedLanguage[]=en&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",key:id,cover}:null}).filter(Boolean)}],
       ["Asura",async()=>{const r=await api("/asura/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||(x.slug?("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug))):"")})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"])}],
       ["EZManga",async()=>{const r=await api("/ezmanga/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"])}],
       ["MangaFreak",async()=>{const r=await api("/mangafreak/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://ww3.mangafreak.me"+String(x.path||""))})),"MangaFreak",["ww3.mangafreak.me","mangafreak.me"])}],
       ["Flame Comics",async()=>{const r=await api("/flame/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.id?("https://flamecomics.xyz/series/"+encodeURIComponent(String(x.id))):""})),"Flame Comics",["flamecomics.xyz"])}],
-    ];
-    const pending=await Promise.allSettled(tasks.map(async([name,run])=>({name,items:await run()})));
-    const items=[],failed=[];
-    for(let i=0;i<pending.length;i++){const result=pending[i];if(result.status==="rejected"){failed.push(tasks[i][0]);continue}for(const item of result.value.items||[])if(item&&item.title&&item.url)items.push(item)}
-    cached={at:Date.now(),items,failed};allSourceSearchCache.set(cacheKey,cached);if(allSourceSearchCache.size>30)allSourceSearchCache.delete(allSourceSearchCache.keys().next().value);
-  }
+  ]);
   if(!root.isConnected||browse.q!==query)return;
-  // One row per source. Only sources readable inside the site are listed.
-  const failed=cached.failed||[];
-  let total=0;
-  const rows=SEARCH_ROWS.map(source=>{
+  if(!(browse.items||[]).length&&status)grid.remove();
+  // Every source gets a row, but it is only searched once the row is scrolled near.
+  const box=document.createElement("div");
+  box.innerHTML=SEARCH_ROWS.map(source=>`<section class="section" data-source-row="${esc(source)}" style="min-height:420px"><div class="sechead"><h2 class="sec-title">${esc(source)}</h2></div><div class="smsg"><span class="spinner"></span>Searching…</div></section>`).join("");
+  if(status)root.insertBefore(box,status);else root.appendChild(box);
+  const failed=[];
+  let left=SEARCH_ROWS.length,total=0;
+  const finish=()=>{
+    if(!status||!status.isConnected)return;
+    if(failed.length)status.textContent="Some sources could not be reached: "+failed.join(", ")+".";
+    else if(left)status.textContent="";
+    else if(total||(browse.items||[]).length)status.remove();
+    else status.textContent="No matches found. Try another title or spelling.";
+  };
+  const load=async sec=>{
+    const source=sec.dataset.sourceRow;
+    const cacheKey=contentScopeKey()+"|"+source+"|"+query.toLowerCase();
+    let cached=allSourceSearchCache.get(cacheKey);
+    if(!cached||Date.now()-cached.at>SEARCH_SAVE_MS){
+      try{
+        cached={at:Date.now(),items:(await tasks.get(source)()).filter(x=>x&&x.title&&x.url)};
+        // Empty answers are not saved, so a source hiccup is retried next time.
+        if(cached.items.length){allSourceSearchCache.set(cacheKey,cached);saveSearchCache()}
+      }catch(e){cached=null;failed.push(source)}
+    }
+    if(!sec.isConnected||browse.q!==query)return;
     const seen=new Set();
-    const list=(cached.items||[]).filter(x=>{const key=x.source===source&&nrmT(x.title);if(!key||seen.has(key))return false;seen.add(key);return true});
-    total+=list.length;
+    const list=(cached?cached.items:[]).filter(x=>{const key=nrmT(x.title);if(!key||seen.has(key))return false;seen.add(key);return true});
+    left--;total+=list.length;
     const cards=list.map((x,i)=>{
       const sid=("gs-"+NATIVE_KEYS[source]+"-"+i+"-"+nrmT(x.title).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)).slice(0,72);
       return posterCard({href:"#/",id:sid,t:x.title,cover:x.cover||"",badge:x.source,left:x.source,right:"",save:false,idx:i,globalSearchTitle:x.title,globalSearchSource:x.source});
     }).join("");
-    return secRail(source,list.length+(list.length===1?" title":" titles"),cards);
-  }).join("");
-  if(!(browse.items||[]).length&&status)grid.remove();
-  if(rows)(status||grid).insertAdjacentHTML(status?"beforebegin":"afterend",rows);
-  bindRails();
-  root.parentNode.querySelectorAll("[data-global-title]").forEach(el=>{if(el.dataset.globalBound==="1")return;el.dataset.globalBound="1";el.addEventListener("click",event=>{event.preventDefault();openProviderResult(el.dataset.globalTitle,el.dataset.globalSource)})});
-  if(status){status.innerHTML=((browse.items||[]).length||total)?(failed.length?"Some sources could not be reached: "+esc(failed.join(", "))+".":""):"No matches found. Try another title or spelling.";if(!status.textContent.trim())status.remove()}
+    if(!cards){sec.remove();finish();return}
+    const holder=document.createElement("div");
+    holder.innerHTML=secRail(source,list.length+(list.length===1?" title":" titles"),cards);
+    const row=holder.firstElementChild;
+    sec.replaceWith(row);
+    bindRail(row);
+    row.querySelectorAll("[data-global-title]").forEach(el=>el.addEventListener("click",event=>{event.preventDefault();openProviderResult(el.dataset.globalTitle,el.dataset.globalSource)}));
+    finish();
+  };
+  if(status)status.textContent="";
+  const rows=[...box.querySelectorAll("[data-source-row]")];
+  if(typeof IntersectionObserver!=="function"){rows.forEach(load);return}
+  const watcher=new IntersectionObserver(list=>list.forEach(x=>{if(x.isIntersecting){watcher.unobserve(x.target);load(x.target)}}),{rootMargin:"150px"});
+  rows.forEach(sec=>watcher.observe(sec));
 }
 
 // ---- Saved / history ----
