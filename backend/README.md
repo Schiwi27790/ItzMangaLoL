@@ -57,7 +57,7 @@ location.reload()
 After that, Google sign-in will use the backend and the user's library/history will sync across devices.
 
 ## Notes
-- MangaFreak and Flame Comics are read-only catalog integrations. Their chapter links open on the original source site; the app does not proxy their reader images.
+- MangaFreak and Flame Comics are reader providers: chapter pages are fetched through the backend proxy and rendered inside ItzMangaLoL. The reader also supports Comizy, Asura, and EZManga. MangaDex is not used as a reader chapter provider.
 - The frontend still keeps a local copy for speed/offline fallback.
 - CORS is restricted by `ALLOWED_ORIGINS`.
 - The Google client ID in frontend code is public by design; do NOT put secrets in frontend code.
