@@ -109,12 +109,25 @@ async function resolveAsuraPublicSlug(slug) {
 }
 async function fetchAsuraPage(slug, suffix = "") {
   const publicSlug = await resolveAsuraPublicSlug(slug);
-  const target = "https://asurascans.com/comics/" + encodeURIComponent(publicSlug) + suffix;
-  const res = await fetchUpstream(target, {
-    headers: { "User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Referer": "https://asurascans.com/" },
-  }, { allowUrl: exactHostAllowlist("asurascans.com") });
-  if (!res.ok) throw new Error("Asura page returned " + res.status);
-  return readBytesLimited(res, 6 * 1024 * 1024);
+  let target = new URL("https://asurascans.com/comics/" + encodeURIComponent(publicSlug) + suffix);
+  const allowAsuraWeb = url => url.protocol === "https:" && (url.hostname === "asurascans.com" || url.hostname === "www.asurascans.com");
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    const res = await fetchUpstream(target.href, {
+      headers: { "User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Referer": "https://asurascans.com/" },
+    }, { allowUrl: allowAsuraWeb });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("Location");
+      try { await res.body.cancel(); } catch {}
+      if (!location || redirects === 3) throw new Error("Asura page redirect limit reached");
+      const next = new URL(location, target);
+      if (!allowAsuraWeb(next)) throw new Error("Asura redirected outside its trusted website");
+      target = next;
+      continue;
+    }
+    if (!res.ok) throw new Error("Asura page returned " + res.status);
+    return readBytesLimited(res, 6 * 1024 * 1024);
+  }
+  throw new Error("Asura page redirect limit reached");
 }
 
 function corsHeaders(origin) {
