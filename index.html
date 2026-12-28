@@ -5524,7 +5524,7 @@ ${chapterFooterHtml()}
       const done=Array.isArray(hh.done)?hh.done.filter(x=>typeof x==="string"):[];
       const doneCh=Array.isArray(hh.doneCh)?hh.doneCh.filter(x=>typeof x==="string"):[];
       const key=label&&label!=="?"?chKey(label):"";
-      Object.assign(hh,{t:title,cover,ch:label||safeText(hh.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
+      Object.assign(hh,{t:title,cover,ch:label||safeText(hh.ch||"?",20),cid,src:"cz",at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
       st.hist[sl]=hh;
       st.lastSeen=st.lastSeen||{};st.lastSeen[sl]={cid,ch:label||safeText(hh.ch||"?",20),at:Date.now()};
       rememberChapterForRail(sl,label||safeText(hh.ch||"?",20),cid,(c&&c.at)||"","cz");
