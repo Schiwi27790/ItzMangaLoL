@@ -6,6 +6,7 @@ A web manga/manhwa/manhua reader.
 - Browse and search titles
 - Comizy is the preferred source for followed-chapter update checks, with MangaDex checked as a secondary source and fallback; chapter reading remains available from the matching provider
 - Save series to your personal library
+- Provider matching uses exact normalized titles (including exact alternate titles) to avoid attaching unrelated series from fuzzy source-search results.
 - Continue reading history
 - Google sign-in
 - Optional cloud sync backend (Cloudflare Worker + D1)
