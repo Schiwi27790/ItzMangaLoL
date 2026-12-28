@@ -65,6 +65,7 @@ test("Asura chapter route extracts public pages from the chapter Astro props", a
     const target = String(url);
     requested.push(target);
     if (target.includes("api.asurascans.com/api/series/")) return Response.json({ series: { public_url: "/comics/series-slug-c987e2a8" } });
+    if (target.startsWith("https://asurascans.com/")) return new Response(null, { status: 302, headers: { Location: target.replace("https://asurascans.com/", "https://www.asurascans.com/") } });
     return new Response('<astro-island props="{&quot;pages&quot;:[1,[[0,{&quot;url&quot;:[0,&quot;https://cdn.asurascans.com/asura-images/chapter/01.webp&quot;]}]]]}"></astro-island>', { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   };
   try {
@@ -72,7 +73,7 @@ test("Asura chapter route extracts public pages from the chapter Astro props", a
     const data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.ok, true);
-    assert.ok(requested.includes("https://asurascans.com/comics/series-slug-c987e2a8/chapter/7"));
+    assert.ok(requested.includes("https://www.asurascans.com/comics/series-slug-c987e2a8/chapter/7"));
     assert.equal(data.pages[0].url, "https://cdn.asurascans.com/asura-images/chapter/01.webp");
   } finally { globalThis.fetch = original; }
 });
