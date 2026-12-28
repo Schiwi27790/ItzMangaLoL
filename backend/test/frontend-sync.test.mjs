@@ -225,19 +225,11 @@ test("original chapter link matches the exact chapter and survives rapid navigat
   orig().onclick();
   assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-101", "stale ch-100 resolution did not clobber ch 101");
 
-  // End-to-end through the real reader(): show, previous-chapter hide, show again.
+  // The AniList reader must not silently route a non-Comizy chapter to MangaDex.
   await run(`await reader("1001","ax10");`);
   await settle(150);
-  assert.equal(orig().hidden, false, "reader() shows the link for ax10");
-  orig().onclick();
-  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-10", "reader opens the asura chapter-10 URL");
-  await run(`await reader("1001","ax9");`);
-  await settle(150);
-  orig().onclick();
-  assert.equal(lastOpened(), "https://mangadex.org/chapter/ax9", "chapter without external URL links to where its pages came from");
-  await run(`await reader("1001","ax10");`);
-  await settle(150);
-  assert.equal(orig().hidden, false, "navigating back shows the link again");
+  assert.equal(orig().hidden, true, "MangaDex is not exposed as an automatic chapter provider");
+  assert.match(String(sandbox.document.querySelector("#pg").innerHTML), /MangaDex is disabled as a chapter provider/);
 
   // Comizy/community readers clear the control.
   await run(`await updateOriginalChapterLink(null,"5");`);
