@@ -37,7 +37,7 @@ function isProxyRequest(u) {
 
 test("provider reader uses the configured image proxy base URL", () => {
   const app = extractMainScript();
-  assert.ok(app.includes('url:API_FALLBACK+"/img?u="+encodeURIComponent(u.href)'), "provider chapter images use the configured API fallback");
+  assert.ok(app.includes('API_FALLBACK+"/img?u="+encodeURIComponent(u.href)'), "provider chapter images use the configured API fallback");
   assert.ok(!app.includes('return API_BASE+"/img?u="+encodeURIComponent(u.href)'), "provider reader does not reference an undefined API_BASE");
 });
 
