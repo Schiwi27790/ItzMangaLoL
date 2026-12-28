@@ -1367,8 +1367,8 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&hasAvailableChapters=true&availableTranslatedLanguage[]=en&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
   assert.ok(app.includes('"MangaFreak",["ww3.mangafreak.me","mangafreak.me"]'), "MangaFreak search accepts its actual ww3 host");
   assert.ok(app.includes("async function providerReader(mid,cid,source,ownKey=\"\")"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
-  assert.ok(app.includes("chapterId:safeId(c.id)||\"\""), "Asura feed preserves the upstream chapter record ID separately from its displayed chapter number");
-  assert.ok(app.includes("encodeURIComponent(chapterId)"), "Asura page requests use the upstream chapter ID, not the displayed chapter number");
+  assert.ok(app.includes("chapterId:ch"), "Asura chapter links retain the public chapter number as their stable identifier");
+  assert.ok(app.includes('api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(number))'), "Asura page requests use the public chapter number route");
   assert.ok(app.includes("function findProviderChapter(feed,cid,source)"), "Asura chapter lookup supports normalized chapter numbers");
   assert.ok(app.includes("delete asuraFeeds[key]"), "a missing Asura chapter triggers one fresh chapter-list request before failing");
   const findFn = app.match(/function findProviderChapter\(feed,cid,source\)\{[\s\S]*?\n\}/)[0];
