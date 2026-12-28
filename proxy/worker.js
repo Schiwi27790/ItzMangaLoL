@@ -886,7 +886,7 @@ export async function handleProxy(req, ctx) {
         }));
         return jsonResponse({ ok: true, data }, 200, cors, { "Cache-Control": "public, max-age=120" });
       } catch (e) {
-        return jsonResponse({ ok: false, error: "Asura chapter list unavailable: " + safeText(e && e.message || "", 100) }, 502, cors);
+        return jsonResponse({ ok: false, error: "Asura chapter list unavailable: " + String(e && e.message || "").slice(0, 100) }, 502, cors);
       }
     }
     if (u.pathname.startsWith("/asura/series/") && u.pathname.match(/\/chapters\//)) {
@@ -911,7 +911,7 @@ export async function handleProxy(req, ctx) {
         if (!clean.length) return jsonResponse({ ok: false, error: "No public pages were embedded in the Asura chapter page" }, 404, cors);
         return jsonResponse({ ok: true, pages: clean }, 200, cors, { "Cache-Control": "public, max-age=120" });
       } catch (e) {
-        return jsonResponse({ ok: false, error: "Asura chapter pages unavailable: " + safeText(e && e.message || "", 100) }, 502, cors);
+        return jsonResponse({ ok: false, error: "Asura chapter pages unavailable: " + String(e && e.message || "").slice(0, 100) }, 502, cors);
       }
     }
     if (u.pathname === "/asura/trending") {
