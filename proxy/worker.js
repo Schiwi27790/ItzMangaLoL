@@ -832,7 +832,7 @@ export async function handleProxy(req) {
       const chapterNum = parts[2];
       if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
       try {
-        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters/" + chapterNum + "?include_pages=true";
+        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters/" + encodeURIComponent(chapterNum);
         const res = await fetchUpstream(target, {
           headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
         }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
