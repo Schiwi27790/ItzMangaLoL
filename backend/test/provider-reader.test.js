@@ -60,9 +60,11 @@ test("Flame Comics chapter route resolves Next.js page images from the chapter t
 
 test("Asura chapter route extracts public pages from the chapter Astro props", async () => {
   const original = globalThis.fetch;
-  let requested = "";
+  const requested = [];
   globalThis.fetch = async url => {
-    requested = String(url);
+    const target = String(url);
+    requested.push(target);
+    if (target.includes("api.asurascans.com/api/series/")) return Response.json({ series: { public_url: "/comics/series-slug-c987e2a8" } });
     return new Response('<div props="{&quot;pages&quot;:[{&quot;url&quot;:&quot;https://cdn.asurascans.com/asura-images/chapter/01.webp&quot;,&quot;tiles&quot;:[],&quot;tile_cols&quot;:0,&quot;tile_rows&quot;:0}]}"></div>', { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   };
   try {
@@ -70,7 +72,7 @@ test("Asura chapter route extracts public pages from the chapter Astro props", a
     const data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.ok, true);
-    assert.equal(requested, "https://asurascans.com/comics/series-slug/chapter/7");
+    assert.ok(requested.includes("https://asurascans.com/comics/series-slug-c987e2a8/chapter/7"));
     assert.equal(data.pages[0].url, "https://cdn.asurascans.com/asura-images/chapter/01.webp");
   } finally { globalThis.fetch = original; }
 });
