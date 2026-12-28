@@ -11,6 +11,7 @@ test("Comizy chapter links and continue-reading preserve the Comizy provider", (
 
 test("reader history stores the selected source and chapter navigation retains it", () => {
   assert.match(html, /cid,src,at:Date\.now\(\),p:restoreP/);
+  assert.match(html, /cid,src:"cz",at:Date\.now\(\),p:restoreP/);
   assert.match(html, /rdr\.src==="cz"\?base\+"\/cz"/);
   assert.match(html, /\[\s*"asura","ezmanga","mangafreak","flame"\s*\]/);
 });
