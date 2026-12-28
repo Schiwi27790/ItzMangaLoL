@@ -4941,8 +4941,7 @@ async function series(id){
       // When both automatic providers are empty, expose the manual source matcher immediately.
       if(!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length&&!mangafreakFeed.length&&!flameFeed.length)doCz();
     }
-    const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
-    if(srcMdBtn)srcMdBtn.onclick=()=>app.querySelector('[data-list-source="md"]')?.click();
+    const srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
     if(srcCzBtn)srcCzBtn.onclick=()=>app.querySelector('[data-list-source="cz"]')?.click();
     if(srcAutoBtn)srcAutoBtn.onclick=()=>app.querySelector('[data-list-source="all"]')?.click();
     window._meta=meta;
