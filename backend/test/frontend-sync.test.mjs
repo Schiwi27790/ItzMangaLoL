@@ -1406,3 +1406,11 @@ test("Asura empty page responses fail safely without referencing undeclared stat
   assert.match(app, /if\(!rawPages\.length\)throw new Error\("Asura returned no readable pages/);
   assert.doesNotMatch(app, /data\.is_locked\s*\|\|\s*data\.is_premium/, "providerReader must not read an undeclared data variable");
 });
+
+ 
+test("EZManga matching rejects fuzzy unrelated titles", () => {
+  const app = extractMainScript();
+  assert.match(app, /exactList=list\.filter\(x=>normTitle\(x&&x\.title\)===wantedTitle/);
+  assert.match(app, /No exact EZManga title match/);
+  assert.match(app, /wanted\.has\(norm\(x\.title\)\)\|\|String\(x\.alternativeTitles/);
+});
