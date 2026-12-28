@@ -4028,7 +4028,7 @@ async function cachedSearch(request) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
@@ -4042,7 +4042,7 @@ export default {
       // serve the same read-only chapter proxy from this live API worker too so
       // the app can fall back without breaking MangaDex/Comizy/Comix reads.
       if (isProxyPath(url.pathname)) {
-        const proxied = isSearchRequest(request, url) ? await cachedSearch(request) : await handleProxy(request);
+        const proxied = isSearchRequest(request, url) ? await cachedSearch(request) : await handleProxy(request, ctx);
         return withCors(env, request, proxied);
       }
       let res;
