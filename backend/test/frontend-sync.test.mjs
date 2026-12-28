@@ -1434,3 +1434,15 @@ test("All sources chapter rows use the newest timestamp across duplicate provide
   assert.match(app, /for\(const c of \(Array\.isArray\(asuraFeed\)\?asuraFeed:\[\]\)\)add\(c,"asura"\)/);
   assert.match(app, /for\(const c of \(Array\.isArray\(ezmangaFeed\)\?ezmangaFeed:\[\]\)\)add\(c,"ezmanga"\)/);
 });
+
+ 
+test("Hot feed compares current mapped provider timestamps against stale global and saved timestamps", () => {
+  const app = readFileSync(INDEX_HTML, "utf8");
+  assert.match(app, /async function hotMappedSourceUpdate\(m\)/);
+  assert.match(app, /async function applyHotSourceTimestamps\(items,updateById\)/);
+  assert.match(app, /media=await applyHotSourceTimestamps\(hot\.items,updateById\)/);
+  assert.match(app, /hotTimestampMs\(c&&c\.at\)/);
+  assert.match(app, /getAsuraFeed\(as,true\)/);
+  assert.match(app, /getEzmangaFeed\(ez,true\)/);
+  assert.match(app, /getFlameFeed\(fl,true\)/);
+});
