@@ -13,6 +13,9 @@ test("Asura chapter and page extraction uses the public Astro page props", async
     if (target.includes("api.asurascans.com/api/series/")) {
       return Response.json({ series: { public_url: "/comics/test-series-c987e2a8" } });
     }
+    if (target.startsWith("https://asurascans.com/")) {
+      return new Response(null, { status: 302, headers: { Location: target.replace("https://asurascans.com/", "https://www.asurascans.com/") } });
+    }
     const html = target.includes("/chapter/") ? pageHtml : chapterHtml;
     return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   };
@@ -32,7 +35,7 @@ test("Asura chapter and page extraction uses the public Astro page props", async
     assert.equal(chapterJson.ok, true);
     assert.equal(chapterJson.pages[0].url, "https://cdn.asurascans.com/pages/151-1.jpg");
     assert.deepEqual(chapterJson.pages[0].tiles, [1, 0, 3, 2]);
-    assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8")));
+    assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8")));\n    assert.ok(requests.some(url => url.startsWith("https://www.asurascans.com/")), "trusted Asura redirects are followed");
     assert.ok(requests.some(url => url.endsWith("/comics/test-series-c987e2a8/chapter/151")));
   } finally {
     globalThis.fetch = oldFetch;
