@@ -3442,7 +3442,7 @@ function keepLatest(a,c,src,fromReader){
     ch:safeText(c.ch??"",20),
     at:safeText(c.at,40),
     url:safeExternal(c.url)||"",
-    src:["cz","wc","aqua","madara",...UPD_EXTRA].includes(c.src)?c.src:(["cz","wc","aqua","madara",...UPD_EXTRA].includes(src)?src:"md")
+    src:["cz","wc","aqua","madara","comix","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(c.src)?c.src:(["cz","wc","aqua","madara","comix","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(src)?src:"")
   };
   if(fromReader)next.fromReader=true;
   const map=latestMap(),prev=map[a];
@@ -3559,7 +3559,7 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
     const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if(chNum && checkedCids.has(chNum[1]))continue;
     checkedCids.add(chNum?chNum[1]:cid);
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&["cz","wc","aqua","madara","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(c.src)?c.src:""};
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&["cz","wc","aqua","madara","comix","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(c.src)?c.src:""};
     picks.push(item);
   }
   return picks;
@@ -3587,7 +3587,7 @@ function keepExistingUnread(a){
 function rememberChapterForRail(id,ch,cid,at,src){
   if(!id||!st.fav||!st.fav[id])return;
   if(!safeId(cid)||ch==null||String(ch).trim()==="")return;
-  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(src)?src:""},undefined,true);
+  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara","comix","asura","ezmanga","mangafreak","flame",...UPD_EXTRA].includes(src)?src:""},undefined,true);
   flushLatest();
 }
 function applyServerUpdates(updates,meta){
