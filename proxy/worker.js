@@ -320,7 +320,7 @@ export async function handleProxy(req, ctx) {
       // Cache original upstream bytes by their full HTTPS URL. Never resize,
       // re-encode, or reduce quality: the reader receives the source image.
       const edge = globalThis.caches?.default;
-      const cacheKey = new Request(url, { method: "GET" });
+      const cacheKey = new Request(req.url, { method: "GET" });
       let r = edge ? await edge.match(cacheKey).catch(() => null) : null;
       if (!r) {
         r = await fetch(url, { headers: headers || UA });
