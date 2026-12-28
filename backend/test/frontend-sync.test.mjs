@@ -1415,3 +1415,12 @@ test("EZManga matching rejects fuzzy unrelated titles", () => {
   assert.match(app, /No exact EZManga title match/);
   assert.match(app, /wanted\.has\(norm\(x\.title\)\)\|\|String\(x\.alternativeTitles/);
 });
+
+ 
+test("Hot feed cards show relative chapter update time instead of releasing status", () => {
+  const app = readFileSync(INDEX_HTML, "utf8");
+  assert.match(app, /const hotUpdateP = .*latestUpdates\(new Set\(\),\{latestOff:0,latestCzPage:1,latestWcPage:1\}\)/);
+  assert.match(app, /const updateById=new Map/);
+  assert.match(app, /const left=hk\?\(u&&u\.at\?\("Updated "\+agoIso\(u\.at\)\):"No recent update"\):status/);
+  assert.match(app, /posterCard\(\{href:"#\/m\/"\+id,id,t:titleOf\(m\),cover:mcv,badge,ch,left,right,count\}\)/);
+});
