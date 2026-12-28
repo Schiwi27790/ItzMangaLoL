@@ -1370,7 +1370,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes('api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery())'), "MangaDex search fetches cover-art relationships");
   assert.ok(app.includes('kitsuSearch(query,12)'), "Kitsu is included as a metadata catalog");
   assert.ok(app.includes('"MangaFreak",["ww3.mangafreak.me","mangafreak.me"]'), "MangaFreak search accepts its actual ww3 host");
-  assert.ok(app.includes("async function providerReader(mid,cid,source)"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
+  assert.ok(app.includes("async function providerReader(mid,cid,source,ownKey=\"\")"), "Asura, EZManga, MangaFreak and Flame chapters use the built-in reader");
   assert.ok(app.includes("src:source"), "provider identity is persisted with reading history");
   assert.ok(app.includes('?"/"+source:""'), "Continue Reading routes restore the original provider reader");
   assert.ok(app.includes('await providerReader(mid,cid,sourceHint)'), "reader route dispatches provider chapter IDs internally");

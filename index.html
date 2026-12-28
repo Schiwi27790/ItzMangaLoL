@@ -4104,8 +4104,31 @@ function sourceSearchRows(items,source,hosts){
     const title=safeText(x.title||x.name||x.canonical||x.en||"",160);
     const url=trustedSearchHref(x.url||x.seriesUrl||"",hosts);
     const cover=sourceSearchCover(x,source);
-    return title&&url?{title,url,source,cover}:null;
+    const key=String(x.slug||x.path||x.id||"");
+    return title&&url?{title,url,source,cover,key}:null;
   }).filter(Boolean);
+}
+const NATIVE_SOURCES={Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame",MangaDex:"md"};
+const providerSeriesMeta={};
+function findSearchItem(title,source){
+  for(const c of [...allSourceSearchCache.values()].reverse()){
+    const hit=(c.items||[]).find(x=>x.title===title&&x.source===source);
+    if(hit)return hit;
+  }
+  return null;
+}
+// Sources open on their own, without needing an AniList entry.
+function openProviderResult(title,source){
+  const item=findSearchItem(title,source);
+  if(!item){toast("Search again to open this title.");return}
+  if(source==="Comizy"&&CZ_SLUGOK(item.key)){location.hash="#/m/"+item.key;return}
+  const src=NATIVE_SOURCES[source];
+  if(src&&item.key){
+    const id="p~"+src+"~"+item.key;
+    providerSeriesMeta[id]={title:item.title,cover:item.cover,url:item.url};
+    location.hash=seriesHash(id);return
+  }
+  location.assign(item.url);
 }
 async function openGlobalSearchResult(title,source){
   const q=safeText(title,120);if(q.length<2)return;
@@ -4126,8 +4149,8 @@ async function openGlobalSearchResult(title,source){
       if(sourceKey){st.src=st.src||{};st.src[id]=sourceKey;save()}
       location.hash=seriesHash(id);return
     }
-    toast("This title has no exact AniList match yet, so Inkroll cannot open its series page.");
-  }catch(e){toast("Couldn't match this title to an Inkroll series page.")}
+    openProviderResult(title,source);
+  }catch(e){openProviderResult(title,source)}
 }
 
 async function allSourceSearchSection(q){
@@ -4142,8 +4165,8 @@ async function allSourceSearchSection(q){
   if(!cached||Date.now()-cached.at>180000){
     const encoded=encodeURIComponent(query);
     const tasks=[
-      ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy",cover:czCoverImg(x&&x.cover)}:null}).filter(Boolean)}],
-      ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",cover}:null}).filter(Boolean)}],
+      ["Comizy",async()=>{const rows=await czSearch(query);return (Array.isArray(rows)?rows:[]).slice(0,12).map(x=>{const slug=safeText(String(x&&x.slug||""),120),title=safeText(x&&(x.name||x.title)||"",160),url=CZ_SLUGOK(slug)?"https://comizy.io/"+encodeURIComponent(slug):"";return title&&url?{title,url,source:"Comizy",key:slug,cover:czCoverImg(x&&x.cover)}:null}).filter(Boolean)}],
+      ["MangaDex",async()=>{const r=await api("/manga?limit=12&title="+encoded+"&includes[]=cover_art&"+ratingQuery());return (Array.isArray(r&&r.data)?r.data:[]).slice(0,8).map(x=>{const a=x&&x.attributes||{},t=a.title||{},title=safeText(t.en||Object.values(t).find(v=>typeof v==="string")||"Untitled",160),id=safeId(x&&x.id),url=id?"https://mangadex.org/title/"+encodeURIComponent(id):"",rel=(x&&x.relationships||[]).find(v=>v&&v.type==="cover_art"),file=rel&&rel.attributes&&rel.attributes.fileName,cover=id&&file?"https://uploads.mangadex.org/covers/"+encodeURIComponent(id)+"/"+encodeURIComponent(file)+".256.jpg":"";return title&&url?{title,url,source:"MangaDex",key:id,cover}:null}).filter(Boolean)}],
       ["Asura",async()=>{const r=await api("/asura/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||(x.slug?("https://asurascans.com/comics/"+encodeURIComponent(String(x.slug))):"")})),"Asura",["asurascans.com","asuracomic.net","asurascans.net","asuratoon.com"])}],
       ["EZManga",async()=>{const r=await api("/ezmanga/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.slug?("https://ezmanga.org/series/"+encodeURIComponent(String(x.slug))):""})),"EZManga",["ezmanga.org"])}],
       ["MangaFreak",async()=>{const r=await api("/mangafreak/search?q="+encoded);return sourceSearchRows((r&&r.ok&&r.items||[]).map(x=>({...x,url:x.url||("https://ww3.mangafreak.me"+String(x.path||""))})),"MangaFreak",["ww3.mangafreak.me","mangafreak.me"])}],
@@ -5047,7 +5070,41 @@ let rdr=null,idx=0;
 let restoreP=0,userTouched=false,pSaveAt=0;
 const chLabel=c=>{const s=safeText((c&&(c.displayCh||c.ch))??"",20).trim();return s||"?"};
 function setProg(f){const b=$("#rprogFill");if(b)b.style.width=Math.max(0,Math.min(100,f*100)).toFixed(1)+"%"}
-function seriesHash(id){return "#/m/"+encodeURIComponent(String(id))}
+function seriesHash(id){
+  const p=String(id).split("~");
+  if(p[0]==="p"&&p.length>2)return "#/s/"+p[1]+"/"+encodeURIComponent(p.slice(2).join("~"));
+  return "#/m/"+encodeURIComponent(String(id))
+}
+async function providerFeed(source,key){
+  if(source==="asura")return getAsuraFeed(key);
+  if(source==="ezmanga")return getEzmangaFeed(key);
+  if(source==="mangafreak")return getMangaFreakFeed(key);
+  if(source==="flame")return getFlameFeed(key);
+  return getFeed(key);
+}
+async function providerSeries(source,key){
+  view="series";loading();window.scrollTo(0,0);
+  try{
+    const meta=providerSeriesMeta["p~"+source+"~"+key]||{};
+    const title=safeText(meta.title||(source==="mangafreak"?key.split("/").filter(Boolean).pop():key).replace(/[-_]+/g," "),160);
+    const feed=await providerFeed(source,key);
+    const label=({asura:"Asura",ezmanga:"EZManga",mangafreak:"MangaFreak",flame:"Flame Comics",md:"MangaDex"})[source];
+    document.title=safeText(title,80)+" – ItzMangaLoL";
+    const list=feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch" type="button" data-c="${esc(c.id)}"><span class="chnum">Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${IC.chevRsm}</em></button>`).join("")}</div>`:`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${esc(label)} has no readable chapters for this series yet.</p></div>`;
+    app.innerHTML=`<div class="series">
+      <button class="rdback" id="bk" type="button" aria-label="Go back" title="Go back">${IC.arrowL}</button>
+      <div class="hero"><div class="hero-in">
+        <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${meta.cover?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(meta.cover)}">`:""}</div>
+        <div class="hero-info"><h1>${esc(title)}</h1><p class="hero-meta">${feed.length} chapters · ${esc(label)}</p></div>
+      </div></div>
+      <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} ${esc(label)}</span></div>
+      ${list}
+    </div>`;
+    $("#bk").onclick=()=>history.back();
+    const base=seriesHash("p~"+source+"~"+key);
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash=base+"/"+encodeURIComponent(b.dataset.c));
+  }catch(e){fail(e)}
+}
 function setReaderTitle(title,chapterLabel){
   const a=$("#rtSeries"),c=$("#rtCh");
   const t=safeText(title||"",120);
@@ -5127,24 +5184,25 @@ ${chapterFooterHtml()}
   }catch(e){console.error("Chapter reader failed:",e);const detail=safeText(e&&e.message||"Unknown error",220);$("#pg").innerHTML=`<div class="msg">Couldn\'t load this chapter: ${esc(detail)}</div><button class="btn" id="comRetry" type="button">Retry</button>`;$("#comRetry").onclick=()=>communityReader(id,cid)}
 }
 
-async function providerReader(mid,cid,source){
-  mid=safeAl(mid);cid=safeId(cid);
-  if(!mid||!cid||!["asura","ezmanga","mangafreak","flame"].includes(source)){location.hash="#/";return}
+async function providerReader(mid,cid,source,ownKey=""){
+  mid=ownKey?"p~"+source+"~"+ownKey:safeAl(mid);cid=safeId(cid);
+  if(!mid||!cid||!["asura","ezmanga","mangafreak","flame",...(ownKey?["md"]:[])].includes(source)){location.hash="#/";return}
   openReader();restoreP=0;userTouched=false;setProg(0);
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
   clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
   try{
-    const key=String((st[source]||{})[mid]||"");
+    const key=ownKey||String((st[source]||{})[mid]||"");
     if(!key)throw new Error("This source is not matched to the series. Reopen the series page and select the source.");
-    let feed=[];
-    if(source==="asura")feed=await getAsuraFeed(key);
-    else if(source==="ezmanga")feed=await getEzmangaFeed(key);
-    else if(source==="mangafreak")feed=await getMangaFreakFeed(key);
-    else feed=await getFlameFeed(key);
+    const feed=await providerFeed(source,key);
     const c=feed.find(x=>x.id===cid);
     if(!c)throw new Error("Chapter not found in this source. Refresh the series chapter list.");
     let result=null,rawPages=[];
-    if(source==="asura"){
+    if(source==="md"){
+      const srv=await api("/at-home/server/"+encodeURIComponent(cid)+"?forcePort443=true");
+      const ch=(srv&&srv.chapter)||{},files=(st.saver?ch.dataSaver:ch.data)||[],dir=st.saver?"data-saver":"data";
+      rawPages=files.map(f=>safePageURL(srv&&srv.baseUrl,dir,ch.hash,f)).filter(Boolean);
+      result={};
+    }else if(source==="asura"){
       const number=String(c.ch||"");
       if(!/^\d+(?:\.\d+)?$/.test(number))throw new Error("Invalid Asura chapter number");
       result=await api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(number));
@@ -5168,29 +5226,29 @@ async function providerReader(mid,cid,source){
     }
     if(!result||result.ok===false)throw new Error(safeText(result&&result.error||"Source chapter unavailable",160));
     const imageHost=source==="asura"?"cdn.asurascans.com":source==="ezmanga"?"media.ezmanga.org":source==="mangafreak"?"images.mangafreak.me":"cdn.flamecomics.xyz";
-    const pages=rawPages.slice(0,300).map(raw=>{
+    const pages=source==="md"?rawPages:rawPages.slice(0,300).map(raw=>{
       try{const u=new URL(String(raw||""));if(u.protocol!=="https:"||u.hostname!==imageHost)return "";return API_FALLBACK+"/img?u="+encodeURIComponent(u.href)}catch(e){return ""}
     }).filter(Boolean);
     if(!pages.length)throw new Error("No readable pages were returned by "+source);
-    const meta=cachedMedia(mid)||favAsMedia(st.fav[mid]||{}),title=safeText(titleOf(meta)||st.fav[mid]?.t||"Manga",160);
+    const meta=ownKey?null:cachedMedia(mid)||favAsMedia(st.fav[mid]||{}),title=safeText(ownKey?(providerSeriesMeta[mid]?.title||"Manga"):titleOf(meta)||st.fav[mid]?.t||"Manga",160);
     const label=safeText(c.ch||result.number||"",20).trim();
     const realIdx=feed.findIndex(x=>x.id===cid);
     const num=chNum(label);let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const n=chNum(x.ch);return n!==null&&n>num});if(k>=0)ins=k}
-    const group=source==="asura"?"Asura":source==="ezmanga"?"EZManga":source==="mangafreak"?"MangaFreak":"Flame Comics";
+    const group=source==="md"?"MangaDex":source==="asura"?"Asura":source==="ezmanga"?"EZManga":source==="mangafreak"?"MangaFreak":"Flame Comics";
     rdr={mid,md:null,src:source,cid,feed,c,versions:[{id:cid,pages:pages.length,grp:group}],vIdx:0,idx:realIdx,ins};
     updateOriginalChapterLink(null,label,c.url);
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>'<img loading="'+(k<3?"eager":"lazy")+'" alt="Page '+(k+1)+'" referrerpolicy="no-referrer" src="'+esc(u)+'">').join("")+
       chapterFooterHtml()+
-      '<div class="chapter-comments" id="chapterComments"><div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div><div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>'+
-      (gUser?'<div class="comment-composer"><textarea id="chapterCommentBody" placeholder="Write a comment…" maxlength="'+MAX_COMMENT_BODY+'"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="chapterCommentPost" type="button">Post</button></div></div>':'<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="chapterCommentAuth" type="button">Login / Register</button></div>')+'</div>';
+      (ownKey?"":'<div class="chapter-comments" id="chapterComments"><div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div><div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>'+
+      (gUser?'<div class="comment-composer"><textarea id="chapterCommentBody" placeholder="Write a comment…" maxlength="'+MAX_COMMENT_BODY+'"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="chapterCommentPost" type="button">Post</button></div></div>':'<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="chapterCommentAuth" type="button">Login / Register</button></div>')+'</div>');
     const prevH=(canUseLibrary()&&st.hist[mid]&&typeof st.hist[mid]==="object")?st.hist[mid]:null;
     restoreP=(prevH&&prevH.cid===cid&&Number.isFinite(prevH.p)&&prevH.p>0.01&&prevH.p<0.99)?prevH.p:0;
     userTouched=false;pSaveAt=0;$("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
-    initChapterComments(mid,cid);
-    if(canUseLibrary()){
+    if(!ownKey)initChapterComments(mid,cid);
+    if(!ownKey&&canUseLibrary()){
       const h=(st.hist[mid]&&typeof st.hist[mid]==="object")?st.hist[mid]:{};
       const done=Array.isArray(h.done)?h.done.filter(x=>typeof x==="string"):[];
       const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
@@ -5207,7 +5265,7 @@ async function providerReader(mid,cid,source){
     console.error("Provider reader failed:",source,e);
     const msg=safeText(e&&e.message||"Unknown reader error",180);
     $("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter: '+esc(msg)+'.</div><button class="btn" id="providerRetry" type="button">Retry</button>';
-    const retry=$("#providerRetry");if(retry)retry.onclick=()=>providerReader(mid,cid,source);
+    const retry=$("#providerRetry");if(retry)retry.onclick=()=>providerReader(mid,cid,source,ownKey);
   }
 }
 
@@ -5418,6 +5476,7 @@ function chapterStep(d){
 }
 function chapterUrl(ch){
   if(!rdr||!ch)return "";
+  if(String(rdr.mid).startsWith("p~"))return seriesHash(rdr.mid)+"/"+encodeURIComponent(String(ch.id));
   const base="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(ch.id));
   return ["asura","ezmanga","mangafreak","flame"].includes(rdr.src)?base+"/"+rdr.src:rdr.src==="cz"?base+"/cz":rdr.src==="md"?base+"/md":base;
 }
@@ -5445,7 +5504,7 @@ function step(d){
 }
 $("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
 $("#vr").onclick=()=>{if(!rdr||rdr.versions.length<2)return;const nv=rdr.versions[(rdr.vIdx+1)%rdr.versions.length];if(nv&&safeId(nv.id))location.hash="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(nv.id))};
-$("#x").onclick=()=>{if(rdr&&rdr.mid)location.hash="#/m/"+encodeURIComponent(String(rdr.mid));else location.hash="#/"};
+$("#x").onclick=()=>{if(rdr&&rdr.mid)location.hash=seriesHash(rdr.mid);else location.hash="#/"};
 $("#rtSeries").onclick=e=>{
   e.preventDefault();
   if(!rdr||!rdr.mid)return;
@@ -5540,6 +5599,11 @@ function route(){
     if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid,p[4]||"");return}
     if(cid&&CZ_SLUGOK(raw)){header.classList.remove("searching");view="reader";czReader(raw,cid);return}
     location.hash="#/";return;
+  }
+  if(p[1]==="s"&&Object.values(NATIVE_SOURCES).includes(p[2])&&p[3]){
+    header.classList.remove("searching");
+    if(p[4]){view="reader";providerReader(null,p[4],p[2],p[3]);return}
+    closeReader();rdr=null;providerSeries(p[2],p[3]);return;
   }
   closeReader();rdr=null;
   if(p[1]==="m"){
