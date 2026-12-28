@@ -3894,7 +3894,7 @@ function hotTimestampMs(value){
   const raw=String(value||"").trim();
   if(!raw)return 0;
   const direct=Date.parse(raw);if(Number.isFinite(direct))return direct;
-  const rel=raw.match(/^(\\d+)\\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks)\\s+ago$/i);
+  const rel=raw.match(/^(\d+)\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks)\s+ago$/i);
   if(!rel)return 0;
   const n=Number(rel[1]),unit=rel[2].toLowerCase();
   const factor=/^(m|min|mins|minute|minutes)$/.test(unit)?60000:/^(h|hr|hrs|hour|hours)$/.test(unit)?3600000:/^(d|day|days)$/.test(unit)?86400000:604800000;
