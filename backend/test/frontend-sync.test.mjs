@@ -1442,6 +1442,7 @@ test("Hot feed compares current mapped provider timestamps against stale global 
   assert.match(app, /async function applyHotSourceTimestamps\(items,updateById\)/);
   assert.match(app, /media=await applyHotSourceTimestamps\(hot\.items,updateById\)/);
   assert.match(app, /hotTimestampMs\(c&&c\.at\)/);
+  assert.match(app, /raw\.match\(\/\^\(\\d\+\)\\s\*/);
   assert.match(app, /getAsuraFeed\(as,true\)/);
   assert.match(app, /getEzmangaFeed\(ez,true\)/);
   assert.match(app, /getFlameFeed\(fl,true\)/);
