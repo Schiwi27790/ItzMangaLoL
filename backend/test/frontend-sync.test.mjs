@@ -1353,7 +1353,7 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.ok(app.includes("if(!browse.q)throw e;"), "AniList failures do not block provider search results");
   assert.ok(app.includes("allSourceSearchSection(browse.q)"), "provider search is launched for each search query");
   assert.ok(app.includes('id="search-results-grid"'), "all catalog results share the primary search results grid");
-  assert.ok(app.includes('const SEARCH_ROWS=["Asura","MangaDex","Flame Comics","EZManga","MangaFreak","Comizy"]'), "search shows one row per readable source");
+  assert.ok(app.includes('const SEARCH_ROWS=["Asura","Flame Comics","EZManga","MangaFreak","Comizy"]'), "search shows one row per readable source");
   assert.ok(app.includes("function sourceSearchCover(x,source)"), "provider search results retain verified cover-image metadata");
   assert.ok(app.includes("globalSearchTitle:x.title,globalSearchSource:x.source"), "provider search uses the shared poster-card component");
   assert.ok(app.includes('if(browse.q){ allSourceSearchSection(browse.q); }'), "search launches one unified aggregator, not separate source sections");
