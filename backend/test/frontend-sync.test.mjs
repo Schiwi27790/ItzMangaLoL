@@ -1398,3 +1398,11 @@ test("global search covers connected catalogs and their proxy routes", () => {
   assert.equal((proxy.match(/res\.text\(\)\.match\(/g) || []).length, 0, "HTML search parsers await response.text() before matching");
   assert.ok(proxy.includes("(await res.text()).match("), "HTML parsers consume resolved response text");
 });
+
+test("chapter reader prioritizes initial pages without changing source image URLs or quality", () => {
+  const app = readFileSync(INDEX_HTML, "utf8");
+  assert.match(app, /decoding="async"/, "reader images decode asynchronously");
+  assert.match(app, /fetchpriority="\$\{k<2\?"high":"auto"\}"/, "the first two pages receive high fetch priority");
+  assert.match(app, /loading="\$\{k<3\?"eager":"lazy"\}"/, "only the first three pages are eager-loaded");
+  assert.doesNotMatch(app, /(?:imgix|cloudinary|images\.weserv\.nl)/i, "reader image URLs are not rewritten through lossy image services");
+});
