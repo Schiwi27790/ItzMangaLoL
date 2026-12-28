@@ -5196,7 +5196,7 @@ async function communityReader(id,cid){
     updateOriginalChapterLink(null,curNum);
     setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
-    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" decoding="async" fetchpriority="${k<2?"high":"auto"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
 ${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
@@ -5292,7 +5292,7 @@ async function providerReader(mid,cid,source,ownKey=""){
     updateOriginalChapterLink(null,label,c.url);
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
-    $("#pg").innerHTML=pages.map((u,k)=>'<img loading="'+(k<3?"eager":"lazy")+'" alt="Page '+(k+1)+'" referrerpolicy="no-referrer" src="'+esc(u)+'">').join("")+
+    $("#pg").innerHTML=pages.map((u,k)=>'<img loading="'+(k<3?"eager":"lazy")+'" decoding="async" fetchpriority="'+(k<2?"high":"auto")+'" alt="Page '+(k+1)+'" referrerpolicy="no-referrer" src="'+esc(u)+'">').join("")+
       chapterFooterHtml()+
       (ownKey?"":'<div class="chapter-comments" id="chapterComments"><div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div><div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>'+
       (gUser?'<div class="comment-composer"><textarea id="chapterCommentBody" placeholder="Write a comment…" maxlength="'+MAX_COMMENT_BODY+'"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="chapterCommentPost" type="button">Post</button></div></div>':'<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="chapterCommentAuth" type="button">Login / Register</button></div>')+'</div>');
@@ -5407,7 +5407,7 @@ async function reader(mid,cid,sourceHint=""){
       if(vers.length>1){vr.hidden=false;vr.textContent=`Versions ${vIdx+1}/${vers.length}`;vr.title="Switch upload (V): "+vers.map((v,k)=>`v${k+1} ${safeNum(v.pages)}p${v.grp?" "+v.grp:""}`).join(" · ")}
       else{vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     }
-    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" decoding="async" fetchpriority="${k<2?"high":"auto"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
 ${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
@@ -5470,7 +5470,7 @@ async function czReader(slug,cid){
     updateOriginalChapterLink(null,label,chapterHome("cz",cid,c));
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
-    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" decoding="async" fetchpriority="${k<2?"high":"auto"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
 ${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
