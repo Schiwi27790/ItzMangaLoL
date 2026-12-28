@@ -22,4 +22,9 @@ test("MangaDex is not selected automatically as a chapter provider", () => {
   assert.doesNotMatch(html, /pref==="md"&&md\?"md"/);
   assert.doesNotMatch(html, /else if\(md&&isUUID\)src="md"/);
   assert.doesNotMatch(html, /"cz","md"\]\.includes\(String\(x\.src/);
+  assert.match(html, /mergeChapterFeeds\(czFeed,comixFeed,asuraFeed,ezmangaFeed,mangafreakFeed,flameFeed\)/);
+  assert.doesNotMatch(html, /data-list-source="md"/);
+  assert.doesNotMatch(html, /data-srctab="md"/);
+  assert.match(html, /const SEARCH_ROWS=\["Asura","Flame Comics","EZManga","MangaFreak","Comizy"\]/);
+  assert.match(html, /const NATIVE_SOURCES=\{Asura:"asura",EZManga:"ezmanga",MangaFreak:"mangafreak","Flame Comics":"flame"\}/);
 });
