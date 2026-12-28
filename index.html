@@ -4836,7 +4836,7 @@ async function series(id){
       };
       srcBtn.onclick=()=>{
         const open=srcBox.hidden;srcBox.hidden=!open;srcBtn.setAttribute("aria-expanded",String(open));
-        if(open&&!srcRes.childElementCount)doSrc();
+        if(open&&czres&&!czres.childElementCount)doCz();
       };
       srcGo.onclick=doSrc;
       srcQ.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doSrc()}};
