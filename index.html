@@ -3890,6 +3890,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 }
 
 // ---- Home ----
+// Parse both ISO dates and source-provided relative timestamps for hot cards.
 function hotTimestampMs(value){
   const raw=String(value||"").trim();
   if(!raw)return 0;
