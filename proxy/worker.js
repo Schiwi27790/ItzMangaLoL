@@ -297,7 +297,7 @@ function extractDynastyLatest(html) {
   return { ok: true, items: out, hasMore };
 }
 
-export async function handleProxy(req) {
+export async function handleProxy(req, ctx) {
   const u = new URL(req.url);
   const origin = req.headers.get("Origin") || "";
     const allowed = ALLOWED_ORIGINS.has(origin);
@@ -317,10 +317,30 @@ export async function handleProxy(req) {
 
     const UA = { "User-Agent": USER_AGENT };
     const image = async (url, headers) => {
-      const r = await fetch(url, { headers: headers || UA });
+      // Cache original upstream bytes by their full HTTPS URL. Never resize,
+      // re-encode, or reduce quality: the reader receives the source image.
+      const edge = globalThis.caches?.default;
+      const cacheKey = new Request(url, { method: "GET" });
+      let r = edge ? await edge.match(cacheKey).catch(() => null) : null;
+      if (!r) {
+        r = await fetch(url, { headers: headers || UA });
+        const type = String(r.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+        if (edge && r.status === 200 && type.startsWith("image/")) {
+          const stored = new Response(r.clone().body, {
+            status: 200,
+            headers: {
+              "Content-Type": type,
+              "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+            },
+          });
+          const write = edge.put(cacheKey, stored).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
+          else await write;
+        }
+      }
       const h = corsHeaders(origin);
       h.set("Content-Type", r.headers.get("Content-Type") || "image/jpeg");
-      h.set("Cache-Control", "public, max-age=86400");
+      h.set("Cache-Control", "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400");
       return new Response(req.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
     };
 
@@ -1205,7 +1225,7 @@ export async function handleProxy(req) {
 }
 
 export default {
-  async fetch(req) {
-    return handleProxy(req);
+  async fetch(req, env, ctx) {
+    return handleProxy(req, ctx);
   },
 };
