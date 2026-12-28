@@ -1190,7 +1190,7 @@ async function extraLatestChapters(src, id) {
   let rows;
   if (src === "asura") {
     const data = await call("/asura/series/" + key + "/chapters");
-    rows = (data.data || []).filter(c => !c.is_locked).map(c => ({ cid: "as-" + c.number, ch: c.number, at: c.published_at || c.created_at }));
+    rows = (data.data || []).filter(c => !c.is_locked && !c.is_premium && !(Date.parse(c.early_access_until || "") > Date.now())).map(c => ({ cid: "as-" + c.number, ch: c.number, at: c.published_at || c.created_at }));
   } else if (src === "ezmanga") {
     // oldest first upstream, so the newest chapters are on the last page
     let data = await call("/ezmanga/series/" + key + "/chapters?page=1");

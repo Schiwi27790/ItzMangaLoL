@@ -2644,7 +2644,7 @@ async function getAsuraFeed(slug){
   const out=[];
   for(const c of (r&&Array.isArray(r.data)?r.data:[])){
     const ch=String(c&&c.number!=null?c.number:"");
-    if(!/^\d+(\.\d+)?$/.test(ch)||c.is_locked)continue;
+    if(!/^\d+(\.\d+)?$/.test(ch)||c.is_locked||c.is_premium||Date.parse(c.early_access_until||"")>Date.now())continue;
     const cid="as-"+ch,at=safeText(c.published_at||c.created_at||"",40);
     out.push({id:cid,ch,t:safeText(c.title||"",120),pages:0,at,grp:"Asura",src:"asura",url:base+"/chapter/"+ch,versions:[{id:cid,pages:0,grp:"Asura",at}]});
   }
@@ -5236,8 +5236,11 @@ async function providerReader(mid,cid,source,ownKey=""){
       const number=String(c.ch||"");
       if(!/^\d+(?:\.\d+)?$/.test(number))throw new Error("Invalid Asura chapter number");
       result=await api("/asura/series/"+encodeURIComponent(key)+"/chapters/"+encodeURIComponent(number));
-      const data=result&&result.chapter&&result.chapter.data&&result.chapter.data.chapter;
-      rawPages=Array.isArray(data&&data.pages)?data.pages.map(x=>x&&x.url):[];
+      const body=result&&result.chapter,inner=(body&&body.data)||body||{};
+      const data=inner.chapter||inner;
+      const list=Array.isArray(data.pages)?data.pages:Array.isArray(inner.pages)?inner.pages:[];
+      rawPages=list.map(x=>typeof x==="string"?x:x&&x.url).filter(Boolean);
+      if(!rawPages.length&&(data.is_locked||data.is_premium))throw new Error("This chapter is early access on Asura. Try it again later or use another source.");
     }else if(source==="ezmanga"){
       const chapterSlug=String(c.id||"").replace(/^ez-/,"");
       if(!/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(chapterSlug))throw new Error("Invalid EZManga chapter identifier");
