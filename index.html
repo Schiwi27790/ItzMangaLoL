@@ -1562,6 +1562,7 @@ const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.s
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
 function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],contentTypes:CONTENT_TYPES.slice(),demographics:DEMOGRAPHICS.slice(),blockedTags:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
+const UPD_EXTRA=["asura","ezmanga","mangafreak","flame"];
 function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asura:{},ezmanga:{},mangafreak:{},flame:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
@@ -1666,6 +1667,8 @@ function normalizeState(raw){
     if(raw.cz&&typeof raw.cz==="object")base.cz=raw.cz;
     if(raw.asura&&typeof raw.asura==="object")base.asura=raw.asura;
     if(raw.ezmanga&&typeof raw.ezmanga==="object")base.ezmanga=raw.ezmanga;
+    if(raw.mangafreak&&typeof raw.mangafreak==="object")base.mangafreak=raw.mangafreak;
+    if(raw.flame&&typeof raw.flame==="object")base.flame=raw.flame;
     if(raw.src&&typeof raw.src==="object")base.src=raw.src;
     if(raw.upd&&typeof raw.upd==="object")base.upd=raw.upd;
     if(raw.lastSeen&&typeof raw.lastSeen==="object")base.lastSeen=raw.lastSeen;
@@ -1800,7 +1803,7 @@ const save=()=>{
   writeSettingsLocal();
   syncLibDot();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},announced:st.announced||[],chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},mangafreak:st.mangafreak||{},flame:st.flame||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},announced:st.announced||[],chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -3438,7 +3441,7 @@ function keepLatest(a,c,src,fromReader){
     ch:safeText(c.ch??"",20),
     at:safeText(c.at,40),
     url:safeExternal(c.url)||"",
-    src:["cz","wc","aqua","madara"].includes(c.src)?c.src:(["cz","wc","aqua","madara"].includes(src)?src:"md")
+    src:["cz","wc","aqua","madara",...UPD_EXTRA].includes(c.src)?c.src:(["cz","wc","aqua","madara",...UPD_EXTRA].includes(src)?src:"md")
   };
   if(fromReader)next.fromReader=true;
   const map=latestMap(),prev=map[a];
@@ -3475,7 +3478,7 @@ function savedCards(){
       const t=safeText(f.t,160)||"Untitled",cover=safeImg(f.cover,"");
       if(!u)return posterCard({href:"#/m/"+encodeURIComponent(id),id,t,cover,badge:"Saved",ch:"",left:"No chapter found yet",right:""});
       const ch=safeText(u.ch??"",20),ext=safeExternal(u.url);
-      const href=ext||("#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(safeId(u.cid))+(u.src==="cz"?"/cz":"/md"));
+      const href=ext||("#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(safeId(u.cid))+(u.src==="cz"?"/cz":UPD_EXTRA.includes(u.src)?"/"+u.src:"/md"));
       const nn=freshCount(latest[id],id);
       return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:nn?"+"+nn+" new chapter"+(nn===1?"":"s"):isNew?"New chapter":"Latest",right:agoIso(u.at),external:!!ext});
     }).filter(Boolean);
@@ -3552,7 +3555,7 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
     const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if(chNum && checkedCids.has(chNum[1]))continue;
     checkedCids.add(chNum?chNum[1]:cid);
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&["cz","wc","aqua","madara"].includes(c.src)?c.src:"md"};
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&["cz","wc","aqua","madara",...UPD_EXTRA].includes(c.src)?c.src:"md"};
     picks.push(item);
   }
   return picks;
@@ -3580,7 +3583,7 @@ function keepExistingUnread(a){
 function rememberChapterForRail(id,ch,cid,at,src){
   if(!id||!st.fav||!st.fav[id])return;
   if(!safeId(cid)||ch==null||String(ch).trim()==="")return;
-  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara"].includes(src)?src:"md"},undefined,true);
+  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara",...UPD_EXTRA].includes(src)?src:"md"},undefined,true);
   flushLatest();
 }
 function applyServerUpdates(updates,meta){
@@ -3663,7 +3666,22 @@ function announceUpdToast(meta){
   toast(`${fresh.length} new chapter${fresh.length===1?"":"s"} found`, {onClick:()=>{const el=document.getElementById("sec-upd")||document.getElementById("upd"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"});}});
   return fresh.length;
 }
-async function resolveUpdateItems(favEntries,until){
+const UPD_MATCH_PER_RUN=4,UPD_MATCH_RETRY=7*864e5;
+// Looks a few more series up on the other readable sources on each check, and
+// remembers the attempt so the same series isn't searched again for a week.
+async function matchExtraSources(al,m,budget){
+  const key="iml-matched:"+al;
+  if(budget.left<=0)return false;
+  try{if(Date.now()-Number(localStorage.getItem(key)||0)<UPD_MATCH_RETRY)return false}catch(e){}
+  budget.left--;
+  const found=await Promise.all([asuraMatch,ezmangaMatch,mangaFreakMatch,flameMatch].map(fn=>fn(al,m).catch(()=>undefined)));
+  let dirty=false;
+  UPD_EXTRA.forEach((src,i)=>{const hit=found[i],v=hit&&(hit.path||hit.id);if(v){st[src]=st[src]||{};if(!st[src][al]){st[src][al]=v;dirty=true}}});
+  if(!found.includes(undefined))try{localStorage.setItem(key,String(Date.now()))}catch(e){}
+  return dirty;
+}
+const sourceCount=x=>["md","cz","wcTitle",...UPD_EXTRA].filter(k=>x[k]).length;
+async function resolveUpdateItems(favEntries,until,budget={left:UPD_MATCH_PER_RUN}){
   const items=[],unmatched=[];
   let dirty=false;
   const deadline=until||Date.now()+25000;
@@ -3677,11 +3695,16 @@ async function resolveUpdateItems(favEntries,until){
       const late=Date.now()>deadline;
       if(!md&&!late){try{md=await mdOf(al,m,3)}catch(e){}}
       if(!cz&&!late){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-      const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
-      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle});
+      if(!late&&await matchExtraSources(al,m,budget))dirty=true;
+      const extra={};
+      for(const src of UPD_EXTRA){const v=String((st[src]||{})[al]||"");if(v)extra[src]=v}
+      const known=md||cz||Object.keys(extra).length;
+      // The title-only source costs two requests, so it is only a fallback.
+      const wcTitle=known?"":safeText((f&&(f.t||f.title))||"",120).trim();
+      if(known||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle,...extra});
       // No confirmed chapter source yet: title-based providers are still tried,
       // but report the series as unmatched unless the response contains data.
-      if(!md&&!cz)unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
+      if(!known)unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
     }));
   }
   if(dirty)save();
@@ -3718,15 +3741,18 @@ async function serverCheckUpdates(force){
     }catch(e){lastErr=e;j.failed+=part.length;j.failedIds.push(...part.map(x=>String(x.al)))}
   };
   // Look up and check a small group at a time instead of the whole library first.
-  const unmatched=[],deadline=Date.now()+25000;
+  const unmatched=[],deadline=Date.now()+25000,budget={left:UPD_MATCH_PER_RUN};
   let sent=0;
   chkDone=0;chkTotal=favEntries.length;
   for(let c=0;c<favEntries.length;c+=24){
-    const found=await resolveUpdateItems(favEntries.slice(c,c+24),deadline),items=found.items;
+    const found=await resolveUpdateItems(favEntries.slice(c,c+24),deadline,budget),items=found.items;
     unmatched.push(...found.unmatched);
     const waiting=favEntries.slice(c+24).map(([a])=>String(a));
     for(let i=0;i<items.length;i+=6){
-      await Promise.all([0,2,4].map(n=>items.slice(i+n,i+n+2)).filter(p=>p.length).map(one));
+      // two series per request, or one when they have many sources (free plan limit)
+      const parts=[0,2,4].map(n=>items.slice(i+n,i+n+2)).filter(p=>p.length)
+        .flatMap(p=>p.length>1&&sourceCount(p[0])+sourceCount(p[1])>6?[[p[0]],[p[1]]]:[p]);
+      await Promise.all(parts.map(one));
       // show what has arrived so far; series not checked yet keep their old entry
       chkDone=Math.min(c+i+6,favEntries.length);
       applyServerUpdates(j.updates,{failedIds:[...j.failedIds,...items.slice(i+6).map(x=>String(x.al)),...waiting]});
@@ -6635,7 +6661,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),announced:capAnnounced(st.announced),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},mangafreak:st.mangafreak||{},flame:st.flame||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),announced:capAnnounced(st.announced),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});

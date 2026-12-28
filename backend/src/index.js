@@ -587,7 +587,8 @@ async function handleLogout(request, env) {
 // keeps the cache warm; GET /updates serves it instantly, POST /updates
 // forces a fresh check.
 
-const UPD_CACHE_TTL = 5 * 60 * 1000; // ms; cache considered fresh for 5 min
+const UPD_CACHE_TTL = 30 * 60 * 1000; // ms; cache considered fresh for 30 min
+const UPD_EXTRA = ["asura", "ezmanga", "mangafreak", "flame"];
 const UPD_MAX_ITEMS = 400;
 const UPD_CONCURRENCY = 8;
 
@@ -1176,6 +1177,40 @@ async function czLatestChapters(env, czId, paceMs) {
   }
   return out;
 }
+// Latest chapters from the other readable sources, via this Worker's own proxy.
+// Chapter ids match the ones the reader on the site uses.
+async function extraLatestChapters(src, id) {
+  const call = async (path) => {
+    const res = await handleProxy(new Request("https://api.itzmangalol.online" + path));
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    if (!data || data.ok === false) throw new Error(src + " chapters unavailable");
+    return data;
+  };
+  const key = encodeURIComponent(id);
+  let rows;
+  if (src === "asura") {
+    const data = await call("/asura/series/" + key + "/chapters");
+    rows = (data.data || []).filter(c => !c.is_locked).map(c => ({ cid: "as-" + c.number, ch: c.number, at: c.published_at || c.created_at }));
+  } else if (src === "ezmanga") {
+    // oldest first upstream, so the newest chapters are on the last page
+    let data = await call("/ezmanga/series/" + key + "/chapters?page=1");
+    const last = Number(data.totalPages) || 1;
+    if (last > 1) data = await call("/ezmanga/series/" + key + "/chapters?page=" + last);
+    rows = (data.data || []).filter(c => c.requiresPurchase !== true).map(c => ({ cid: "ez-" + c.slug, ch: c.number, at: c.becameFreeAt || c.createdAt }));
+  } else if (src === "mangafreak") {
+    const data = await call("/mangafreak/series?path=" + key);
+    rows = (data.chapters || []).map(c => ({ cid: "mf-" + c.id, ch: c.number, at: "" }));
+  } else {
+    const data = await call("/flame/series/" + key + "/chapters");
+    rows = (data.items || []).map(c => ({ cid: "fl-" + c.token, ch: c.number, at: Number(c.releaseDate) > 0 ? new Date(Number(c.releaseDate) * 1000).toISOString() : "" }));
+  }
+  return rows
+    .filter(c => /^\d+(\.\d+)?$/.test(String(c.ch ?? "")))
+    .sort((a, b) => Number(b.ch) - Number(a.ch))
+    .slice(0, 8)
+    .map(c => ({ cid: String(c.cid).slice(0, 100), ch: String(c.ch), at: String(c.at || "").slice(0, 40), url: "" }));
+}
+
 async function getLatestCache(env, alId) {
   const row = await env.DB.prepare(
     "SELECT md_id, latest, checked_at FROM series_latest WHERE al_id = ?"
@@ -1220,7 +1255,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs, readO
   if (!force && cached && cached.srcId === safeIdStr(srcId) && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
+  const latest = UPD_EXTRA.includes(src) ? await extraLatestChapters(src, srcId) : src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
   if (!readOnly) await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
@@ -1258,7 +1293,7 @@ async function handleUpdatesPost(request, env) {
       const alId = safeAlNum(it && it.al);
       const wantBoth = it && it.src === "both";
       const sources = wantBoth
-        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }].filter(x => x.id)
+        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }, ...UPD_EXTRA.map(src => ({ src, id: safeText(it[src], 230).trim() }))].filter(x => x.id)
         : (() => {
             const src = it && ["cz","wc","rr","ww","wn"].includes(it.src) ? it.src : "md";
             let id = src === "cz" ? safeIdStr(it && it.cz) : src === "wc" ? safeText(it && it.wcTitle, 120).trim() : safeIdStr(it && it.md);
@@ -1327,15 +1362,16 @@ async function handleUpdatesGet(request, env) {
   }
   const updates = {};
   let newest = 0;
-  // 6 keys per title x 16 = 96; D1 allows at most 100 bound parameters.
-  for (let i = 0; i < favKeys.length; i += 16) {
-    const batch = favKeys.slice(i, i + 16).flatMap(k => [
+  // 10 keys per title x 10 = 100; D1 allows at most 100 bound parameters.
+  for (let i = 0; i < favKeys.length; i += 10) {
+    const batch = favKeys.slice(i, i + 10).flatMap(k => [
       latestCacheKey(k, "md", ratingKey),
       String(k) + "|cz|" + ratingKey,
       String(k) + "|wc|" + ratingKey,
       String(k) + "|rr|" + ratingKey,
       String(k) + "|ww|" + ratingKey,
-      String(k) + "|wn|" + ratingKey
+      String(k) + "|wn|" + ratingKey,
+      ...UPD_EXTRA.map(src => String(k) + "|" + src + "|" + ratingKey)
     ]);
     const rows = await env.DB.prepare(
       `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
@@ -1349,7 +1385,7 @@ async function handleUpdatesGet(request, env) {
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const cacheParts = String(r.al_id || "").split("|");
       const alKey = cacheParts[0];
-      const source = cacheParts.length >= 3 && ["cz","wc","dc","mc","md","clw","cli","clst","rr","ww","wn"].includes(cacheParts[1]) ? cacheParts[1] : "md";
+      const source = cacheParts.length >= 3 && ["cz","wc","dc","mc","md","clw","cli","clst","rr","ww","wn", ...UPD_EXTRA].includes(cacheParts[1]) ? cacheParts[1] : "md";
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
