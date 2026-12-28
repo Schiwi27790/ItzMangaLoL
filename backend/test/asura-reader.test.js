@@ -5,8 +5,8 @@ import { handleProxy } from "../../proxy/worker.js";
 test("Asura chapter and page extraction uses the public Astro page props", async () => {
   const oldFetch = globalThis.fetch;
   const requests = [];
-  const chapterHtml = '<div props="{&quot;chapters&quot;:[{&quot;number&quot;:151,&quot;title&quot;:&quot;Chapter 151&quot;,&quot;created_at&quot;:&quot;2026-12-28T00:00:00Z&quot;},{&quot;number&quot;:152,&quot;is_premium&quot;:true}]}"></div>';
-  const pageHtml = '<div props="{&quot;pages&quot;:[{&quot;url&quot;:&quot;https://cdn.asurascans.com/pages/151-1.jpg&quot;,&quot;tiles&quot;:[1,0,3,2],&quot;tile_cols&quot;:2,&quot;tile_rows&quot;:2}]}"></div>';
+  const chapterHtml = '<astro-island props="{&quot;chapters&quot;:[1,[[0,{&quot;number&quot;:[0,151],&quot;title&quot;:[0,&quot;Chapter 151&quot;],&quot;created_at&quot;:[0,&quot;2026-12-28T00:00:00Z&quot;],&quot;is_premium&quot;:[0,false]}],[0,{&quot;number&quot;:[0,152],&quot;is_premium&quot;:[0,true]}]]]}"></astro-island>';
+  const pageHtml = '<astro-island props="{&quot;pages&quot;:[1,[[0,{&quot;url&quot;:[0,&quot;https://cdn.asurascans.com/pages/151-1.jpg&quot;],&quot;tiles&quot;:[1,[[0,1],[0,0],[0,3],[0,2]]],&quot;tile_cols&quot;:[0,2],&quot;tile_rows&quot;:[0,2]}]]]}"></astro-island>';
   globalThis.fetch = async url => {
     const target = String(url);
     requests.push(target);
