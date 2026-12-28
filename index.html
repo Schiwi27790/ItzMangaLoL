@@ -5105,6 +5105,17 @@ function seriesHash(id){
   if(p[0]==="p"&&p.length>2)return "#/s/"+p[1]+"/"+encodeURIComponent(p.slice(2).join("~"));
   return "#/m/"+encodeURIComponent(String(id))
 }
+function findProviderChapter(feed,cid,source){
+  const exact=feed.find(x=>x.id===cid);
+  if(exact||source!=="asura")return exact||null;
+  const norm=v=>{
+    const s=String(v??"").trim();
+    if(!/^\d+(?:\.\d+)?$/.test(s))return "";
+    return s.replace(/^0+(?=\d)/,"").replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
+  };
+  const wanted=norm(String(cid).replace(/^as-/,""));
+  return feed.find(x=>x.chapterId===cid||(wanted&&norm(x.ch)===wanted))||null;
+}
 async function providerFeed(source,key){
   if(source==="asura")return getAsuraFeed(key);
   if(source==="ezmanga")return getEzmangaFeed(key);
@@ -5223,8 +5234,14 @@ async function providerReader(mid,cid,source,ownKey=""){
   try{
     const key=ownKey||String((st[source]||{})[mid]||"");
     if(!key)throw new Error("This source is not matched to the series. Reopen the series page and select the source.");
-    const feed=await providerFeed(source,key);
-    const c=feed.find(x=>x.id===cid);
+    let feed=await providerFeed(source,key);
+    let c=findProviderChapter(feed,cid,source);
+    if(!c&&source==="asura"){
+      // A deep link or restored history can outlive the cached Asura chapter list.
+      delete asuraFeeds[key];
+      feed=await getAsuraFeed(key);
+      c=findProviderChapter(feed,cid,source);
+    }
     if(!c)throw new Error("Chapter not found in this source. Refresh the series chapter list.");
     let result=null,rawPages=[];
     if(source==="md"){
