@@ -1,4 +1,4 @@
-// Chapter API + image proxy for ItzMangaLoL (MangaDex primary, Comizy fallback).
+// Chapter API + original-byte image proxy for ItzMangaLoL. MangaDex remains a catalog/update integration, not a reader chapter provider.
 // Allows browser requests from the app's origins (custom domain, Cloudflare Worker,
 // and GitHub Pages) and keeps the Worker-hosted backend working via server-to-server
 // calls (no Origin).
