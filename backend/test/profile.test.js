@@ -19,28 +19,62 @@ function makeEnv() {
   return { DB: { prepare: (s) => stmt(s), batch: async (l) => Promise.all(l.map((x) => x.run())) }, files,
     UPLOADS: { put: async (k, v) => files.set(k, v), get: async (k) => (files.has(k) ? { body: files.get(k) } : null), delete: async (k) => files.delete(k) } };
 }
-// A plain object, because some handlers spread the request into headers, which Node's Request rejects.
 const call = (env, path, { method = "GET", headers = {}, body } = {}) =>
   worker.fetch({ url: "https://api.test" + path, method, headers: new Headers(headers), json: async () => JSON.parse(body) }, env, { waitUntil() {} });
 const auth = { Authorization: "Bearer tok", "Content-Type": "application/json" };
 const put = (env, body) => call(env, "/users/me/profile", { method: "PUT", headers: auth, body: JSON.stringify(body) });
+const JPEG_BASE64 = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCU6/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWVpjZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb7/9oADAMBAAIRAxEAPwDzqiiivjj+kT//2Q==";
+const avatar = () => "data:image/jpeg;base64," + JPEG_BASE64;
 
 test("custom profile is visible to other readers and picture can be removed", async () => {
   const env = makeEnv();
-  const avatar = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
-  const saved = await (await put(env, { avatar, bio: "hi", color: "#3b82f6" })).json();
+  const saved = await (await put(env, { avatar: avatar(), bio: "hi", color: "#3b82f6" })).json();
   assert.equal(saved.ok, true);
   assert.equal((await call(env, new URL(saved.avatar).pathname)).headers.get("content-type"), "image/jpeg");
   const { publicId } = await (await call(env, "/users/me/profile-privacy", { headers: auth })).json();
   await call(env, "/users/me/profile-privacy", { method: "PATCH", headers: auth, body: JSON.stringify({ showProfile: true }) });
-  const res = await (await call(env, `/users/${publicId}/profile`, )).json(); const { profile } = res;
+  const { profile } = await (await call(env, `/users/${publicId}/profile`)).json();
   assert.deepEqual([profile.avatar, profile.bio, profile.color], [saved.avatar, "hi", "#3b82f6"]);
   assert.equal((await put(env, { avatar: null })).status, 200);
   assert.equal(env.files.size, 0);
 });
 
-test("rejects signed-out and non-JPEG uploads", async () => {
+test("rejects signed-out, malformed, truncated and oversized avatar uploads", async () => {
   const env = makeEnv();
   assert.equal((await call(env, "/users/me/profile", { method: "PUT", body: "{}" })).status, 401);
   assert.equal((await put(env, { avatar: "data:image/jpeg;base64,PHN2Zz4=" })).status, 400);
+  assert.equal((await put(env, { avatar: "data:image/jpeg;base64," + JPEG_BASE64.slice(0, -8) })).status, 400);
+  assert.equal((await put(env, { avatar: "data:image/jpeg;base64," + Buffer.alloc(100 * 1024 + 1).toString("base64") })).status, 400);
+  assert.equal(env.files.size, 0);
+});
+
+test("fails closed when profile rate limiting is unavailable", async () => {
+  const env = makeEnv();
+  const prepare = env.DB.prepare;
+  env.DB.prepare = (sql) => {
+    if (/INSERT INTO sub_rate_limits/i.test(sql)) throw new Error("D1 unavailable");
+    return prepare(sql);
+  };
+  const res = await put(env, { avatar: avatar(), bio: "should not save" });
+  assert.equal(res.status, 500);
+  assert.equal(env.files.size, 0);
+});
+
+test("removes a newly uploaded avatar when the profile database write fails", async () => {
+  const env = makeEnv();
+  const prepare = env.DB.prepare;
+  env.DB.prepare = (sql) => {
+    if (/INSERT INTO user_profiles/i.test(sql)) return { bind: () => ({ run: async () => { throw new Error("D1 write failed"); } }) };
+    return prepare(sql);
+  };
+  const res = await put(env, { avatar: avatar(), bio: "not persisted" });
+  assert.equal(res.status, 500);
+  assert.equal(env.files.size, 0);
+});
+
+test("concurrent profile writes cannot exceed the atomic hourly limit", async () => {
+  const env = makeEnv();
+  const responses = await Promise.all(Array.from({ length: 24 }, (_, i) => put(env, { bio: "update " + i })));
+  assert.equal(responses.filter((r) => r.status === 200).length, 20);
+  assert.equal(responses.filter((r) => r.status === 429).length, 4);
 });

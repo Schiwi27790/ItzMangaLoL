@@ -376,22 +376,65 @@ async function getCustomProfile(env, request, sub) {
 async function userPicture(env, request, user) {
   return (await getCustomProfile(env, request, user.sub)).avatar || safeText(user.picture || "", 500);
 }
-// Accepts only a small base64 JPEG (the browser resizes before upload).
+// Structural JPEG validation before storage; this is not a full pixel decoder.
+function isStructurallyValidJpeg(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 16 ||
+      bytes[0] !== 0xff || bytes[1] !== 0xd8 ||
+      bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) return false;
+  const frameMarkers = new Set([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf]);
+  let offset = 2, hasFrame = false, hasScan = false;
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 0xff) return false;
+    while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+    if (offset >= bytes.length) return false;
+    const marker = bytes[offset++];
+    if (marker === 0xd9) return hasFrame && hasScan && offset === bytes.length;
+    if (marker === 0x00 || marker === 0xd8) return false;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > bytes.length) return false;
+    const length = (bytes[offset] << 8) | bytes[offset + 1];
+    if (length < 2 || offset + length > bytes.length) return false;
+    if (frameMarkers.has(marker)) {
+      if (length < 8) return false;
+      const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+      const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      const components = bytes[offset + 7];
+      if (!width || !height || !components || length < 8 + 3 * components) return false;
+      hasFrame = true;
+    }
+    if (marker === 0xda) {
+      if (!hasFrame || length < 6) return false;
+      hasScan = true;
+      offset += length;
+      // FF00 is a stuffed data byte; D0-D7 are restart markers.
+      while (offset < bytes.length) {
+        if (bytes[offset] !== 0xff) { offset++; continue; }
+        if (offset + 1 >= bytes.length) return false;
+        const next = bytes[offset + 1];
+        if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) { offset += 2; continue; }
+        break;
+      }
+      continue;
+    }
+    offset += length;
+  }
+  return false;
+}
 function decodeAvatar(dataUrl) {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/]+={0,2})$/.exec(String(dataUrl || ""));
   if (!m || m[1].length > Math.ceil(AVATAR_MAX_BYTES / 3) * 4) return null;
   let bin; try { bin = atob(m[1]); } catch { return null; }
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+  return isStructurallyValidJpeg(bytes) ? bytes : null;
 }
+
 async function handlePutMyProfile(request, env) {
   const session = await getSession(env, request);
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
   const sub = session.user.sub;
-  try {
-    const rl = await rateLimit(env, "myprofile:" + sub, 20, 60 * 60 * 1000);
-    if (!rl.ok) return json({ ok: false, error: "Too many changes. Try again later." }, 429);
-  } catch {}
+  // Fail closed if D1 cannot enforce the profile write limit.
+  const rl = await rateLimitAtomic(env, "myprofile:" + sub, 20, 60 * 60 * 1000);
+  if (!rl.ok) return json({ ok: false, error: "Too many changes. Try again later." }, 429);
   const body = (await readJson(request)) || {};
   const cur = await getCustomProfile(env, request, sub);
   const bio = censorProfanity(safeText(body.bio, 160).trim());
@@ -405,11 +448,19 @@ async function handlePutMyProfile(request, env) {
     key = makeToken().slice(0, 40) + ".jpg";
     await env.UPLOADS.put("avatars/" + key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
   }
-  await ensureProfileTable(env);
-  await env.DB.prepare(
-    `INSERT INTO user_profiles (sub, avatar_key, bio, color, updated_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(sub) DO UPDATE SET avatar_key=excluded.avatar_key, bio=excluded.bio, color=excluded.color, updated_at=excluded.updated_at`
-  ).bind(sub, key, bio, color, now()).run();
+  try {
+    await ensureProfileTable(env);
+    await env.DB.prepare(
+      `INSERT INTO user_profiles (sub, avatar_key, bio, color, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(sub) DO UPDATE SET avatar_key=excluded.avatar_key, bio=excluded.bio, color=excluded.color, updated_at=excluded.updated_at`
+    ).bind(sub, key, bio, color, now()).run();
+  } catch (err) {
+    // The new object is not referenced by the profile row; remove it on DB failure.
+    if (body.avatar !== undefined && body.avatar !== null && env.UPLOADS) {
+      try { await env.UPLOADS.delete("avatars/" + key); } catch {}
+    }
+    throw err;
+  }
   const next = await getCustomProfile(env, request, sub);
   const picture = next.avatar || session.user.picture;
   if (key !== cur.key) {
@@ -1837,6 +1888,22 @@ async function ensureSubmissionsTables(env) {
   } catch (e) {
     // Table may not exist yet; ignore error
   }
+}
+
+// Atomic increment prevents simultaneous profile writes racing past the limit.
+async function rateLimitAtomic(env, key, limit, windowMs) {
+  const t = now();
+  const expiredBefore = t - windowMs;
+  const row = await env.DB.prepare(
+    `INSERT INTO sub_rate_limits (key, count, window_start) VALUES (?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       count = CASE WHEN sub_rate_limits.window_start <= ? THEN 1 ELSE sub_rate_limits.count + 1 END,
+       window_start = CASE WHEN sub_rate_limits.window_start <= ? THEN excluded.window_start ELSE sub_rate_limits.window_start END
+     RETURNING count`
+  ).bind(key, t, expiredBefore, expiredBefore).first();
+  if (!row || !Number.isFinite(Number(row.count))) throw new Error("Rate limit unavailable");
+  const count = Number(row.count);
+  return { ok: count <= limit, remaining: Math.max(0, limit - count) };
 }
 
 async function rateLimit(env, key, limit, windowMs) {
