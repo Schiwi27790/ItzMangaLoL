@@ -4143,11 +4143,18 @@ async function cachedPublic(request, env, load) {
   let cache = publicCaches.get(env.DB);
   if (!cache) publicCaches.set(env.DB, (cache = new Map()));
   const hit = cache.get(request.url);
-  if (hit && now() - hit.at < PUBLIC_CACHE_TTL) return json(await hit.data);
+  if (hit && now() - hit.at < PUBLIC_CACHE_TTL) {
+    // Refresh insertion order so the least recently used key is evicted first.
+    cache.delete(request.url);
+    cache.set(request.url, hit);
+    return json(await hit.data);
+  }
   // Cache the promise so a burst of simultaneous visitors shares one load.
   const entry = { at: now() };
   const data = (entry.data = sharedPublic(request.url, entry, load));
-  if (cache.size >= PUBLIC_CACHE_MAX) cache.clear();
+  // Evict only the oldest entry. Clearing the whole map caused avoidable D1
+  // stampedes when a site with many query variants crossed the small cache cap.
+  if (cache.size >= PUBLIC_CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(request.url, entry);
   try {
     return json(await data);
