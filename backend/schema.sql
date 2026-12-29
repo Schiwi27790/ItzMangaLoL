@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS sub_chapters (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sub_chapters_sub ON sub_chapters(submission_id, created_at ASC);
+-- Speeds approved-chapter and owner chapter-list filters by submission/status.
+CREATE INDEX IF NOT EXISTS idx_sub_chapters_submission_status_created ON sub_chapters(submission_id, status, created_at ASC);
 
 CREATE TABLE IF NOT EXISTS sub_pages (
   id TEXT PRIMARY KEY,
@@ -227,6 +229,10 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC);
+-- Supports per-user chat cooldown checks without sorting that user's full history.
+CREATE INDEX IF NOT EXISTS idx_chat_messages_sub_created ON chat_messages(sub, created_at DESC);
+-- Supports board thread filtering and newest-first retrieval by parent thread.
+CREATE INDEX IF NOT EXISTS idx_chat_messages_parent_created ON chat_messages(parent_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS chat_reactions (
   message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
