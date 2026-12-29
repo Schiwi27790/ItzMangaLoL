@@ -346,6 +346,97 @@ async function getSettingsRow(env, sub) {
   }
 }
 
+// Custom picture, bio and banner colour, visible to other readers.
+const PROFILE_COLORS = ["#e5484d","#ff5d7a","#f5a524","#30a46c","#3b82f6","#8e4ec6"];
+const AVATAR_MAX_BYTES = 100 * 1024;
+let profileTableReady = false;
+async function ensureProfileTable(env) {
+  if (profileTableReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS user_profiles (
+      sub TEXT PRIMARY KEY, avatar_key TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '',
+      color TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)`
+  ).run();
+  profileTableReady = true;
+}
+async function getCustomProfile(env, request, sub) {
+  let row = null;
+  try {
+    await ensureProfileTable(env);
+    row = await env.DB.prepare("SELECT avatar_key, bio, color FROM user_profiles WHERE sub = ?").bind(String(sub)).first();
+  } catch {}
+  const key = safeText(row && row.avatar_key, 80);
+  return {
+    key,
+    avatar: key ? new URL(request.url).origin + "/avatars/" + key : "",
+    bio: safeText(row && row.bio, 160),
+    color: PROFILE_COLORS.includes(row && row.color) ? row.color : PROFILE_COLORS[0],
+  };
+}
+async function userPicture(env, request, user) {
+  return (await getCustomProfile(env, request, user.sub)).avatar || safeText(user.picture || "", 500);
+}
+// Accepts only a small base64 JPEG (the browser resizes before upload).
+function decodeAvatar(dataUrl) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/]+={0,2})$/.exec(String(dataUrl || ""));
+  if (!m || m[1].length > Math.ceil(AVATAR_MAX_BYTES / 3) * 4) return null;
+  let bin; try { bin = atob(m[1]); } catch { return null; }
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+}
+async function handlePutMyProfile(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const sub = session.user.sub;
+  try {
+    const rl = await rateLimit(env, "myprofile:" + sub, 20, 60 * 60 * 1000);
+    if (!rl.ok) return json({ ok: false, error: "Too many changes. Try again later." }, 429);
+  } catch {}
+  const body = (await readJson(request)) || {};
+  const cur = await getCustomProfile(env, request, sub);
+  const bio = censorProfanity(safeText(body.bio, 160).trim());
+  const color = PROFILE_COLORS.includes(body.color) ? body.color : cur.color;
+  let key = cur.key;
+  if (body.avatar === null) key = "";
+  else if (body.avatar !== undefined) {
+    const bytes = decodeAvatar(body.avatar);
+    if (!bytes) return json({ ok: false, error: "Invalid picture." }, 400);
+    requireR2(env);
+    key = makeToken().slice(0, 40) + ".jpg";
+    await env.UPLOADS.put("avatars/" + key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+  }
+  await ensureProfileTable(env);
+  await env.DB.prepare(
+    `INSERT INTO user_profiles (sub, avatar_key, bio, color, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(sub) DO UPDATE SET avatar_key=excluded.avatar_key, bio=excluded.bio, color=excluded.color, updated_at=excluded.updated_at`
+  ).bind(sub, key, bio, color, now()).run();
+  const next = await getCustomProfile(env, request, sub);
+  const picture = next.avatar || session.user.picture;
+  if (key !== cur.key) {
+    // Older comments and chat messages keep a copy of the picture.
+    for (const sql of ["UPDATE comments SET picture = ? WHERE sub = ?", "UPDATE chat_messages SET picture = ? WHERE sub = ?"]) {
+      try { await env.DB.prepare(sql).bind(picture, sub).run(); } catch {}
+    }
+    if (cur.key && env.UPLOADS) { try { await env.UPLOADS.delete("avatars/" + cur.key); } catch {} }
+  }
+  return json({ ok: true, avatar: next.avatar, picture, bio: next.bio, color: next.color });
+}
+async function handleServeAvatar(env, request, key) {
+  if (!/^[A-Za-z0-9_-]{10,60}\.jpg$/.test(key) || !env.UPLOADS) return json({ ok: false, error: "Not found" }, 404);
+  // Each upload gets a new name, so the data centre cache can keep it and skip R2.
+  const edge = globalThis.caches?.default;
+  const stored = edge && (await edge.match(request.url).catch(() => null));
+  if (stored) return stored;
+  const obj = await env.UPLOADS.get("avatars/" + key);
+  if (!obj) return json({ ok: false, error: "Not found" }, 404);
+  const res = new Response(obj.body, { status: 200, headers: {
+    "content-type": "image/jpeg", "x-content-type-options": "nosniff",
+    "cache-control": "public, max-age=31536000, immutable",
+  } });
+  if (edge) await edge.put(request.url, res.clone()).catch(() => {});
+  return res;
+}
+
 async function handleGetProfilePrivacy(request, env) {
   const session = await getSession(env, request);
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401, request, env);
@@ -388,12 +479,16 @@ async function handleGetPublicProfile(request, env, publicId) {
   const settings = (await getSettingsRow(env, user.sub)) || normalizeSettings({});
   const privacy = normalizeProfilePrivacy(settings.profilePrivacy);
   const isOwner = !!(session && session.user && session.user.sub === user.sub);
+  const custom = await getCustomProfile(env, request, user.sub);
+  let nickname = "";
+  try { nickname = await boardNickname(env, user.sub); } catch {}
   const base = {
     ok: true,
     profile: {
       publicId: safeText(user.public_id, 80),
-      displayName: safeText(user.name || "User", 120),
-      avatar: safeText(user.picture || "", 500),
+      displayName: safeText(nickname || user.name || "User", 120),
+      avatar: custom.avatar || safeText(user.picture || "", 500),
+      customAvatar: !!custom.avatar,
       memberSince: Number(user.created_at) || null,
       isOwner,
       privacy,
@@ -404,6 +499,9 @@ async function handleGetPublicProfile(request, env, publicId) {
     base.profile.privacy = { showProfile:false, showHistory:false, showLibrary:false, showStats:false };
     return json(base, 200, request, env);
   }
+
+  base.profile.bio = custom.bio;
+  base.profile.color = custom.color;
 
   const libRow = await env.DB.prepare("SELECT data FROM libraries WHERE sub = ?").bind(user.sub).first();
   let lib = null;
@@ -531,7 +629,7 @@ async function handleAuthGoogle(request, env) {
 
   const publicId = await ensurePublicIdForSub(env, user.sub);
   const settings = await getSettingsRow(env, user.sub);
-  return json({ ok: true, token, user: { ...user, publicId }, library, settings });
+  return json({ ok: true, token, user: { ...user, picture: await userPicture(env, request, user), publicId }, library, settings });
 }
 
 async function handleGetLibrary(request, env) {
@@ -1867,7 +1965,7 @@ async function handleCreateSubmission(request, env) {
   const t = now();
   await env.DB.prepare(`INSERT INTO submissions (id,sub,user_name,user_picture,title,alt_titles,description,type,work_status,genres,content_rating,cover_key,rights_confirmed,status,admin_note,created_at,updated_at,reviewed_at,reviewed_by)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending','',?,?,0,'')`)
-    .bind(id, session.user.sub, escText(session.user.name,120), safeText(session.user.picture||"",500), input.title, input.altTitles, input.description, input.type, input.workStatus, JSON.stringify(input.genres), input.contentRating, "", input.rightsConfirmed ? 1 : 0, t, t)
+    .bind(id, session.user.sub, escText(session.user.name,120), safeText(await userPicture(env, request, session.user),500), input.title, input.altTitles, input.description, input.type, input.workStatus, JSON.stringify(input.genres), input.contentRating, "", input.rightsConfirmed ? 1 : 0, t, t)
     .run();
   const row = await getSubmission(env, id);
   return json({ ok: true, submission: subRowToApi(row) }, 201);
@@ -2596,7 +2694,7 @@ async function handlePostComment(request, env) {
       `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t, parentId || null)
+      .bind(id, alId, chapterId, session.user.sub, session.user.name, await userPicture(env, request, session.user), commentBody, t, t, parentId || null)
       .run();
 
     return json({
@@ -3851,7 +3949,7 @@ async function handlePostChat(request, env) {
   const id = makeToken();
   const nick = await boardNickname(env, session.user.sub);
   const name = safeText(nick || session.user.name || "Reader", 120) || "Reader";
-  const picture = safeText(session.user.picture || "", 500);
+  const picture = safeText(await userPicture(env, request, session.user), 500);
   await env.DB.prepare(
     "INSERT INTO chat_messages (id, sub, name, picture, body, created_at, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
   ).bind(id, session.user.sub, name, picture, text, t, parentId || null).run();
@@ -4113,6 +4211,10 @@ export default {
         res = await handleLogout(request, env);
       } else if (request.method === "GET" && url.pathname === "/admin/registration-count") {
         res = await handleAdminGetRegistrationCount(request, env);
+      } else if (request.method === "PUT" && url.pathname === "/users/me/profile") {
+        res = await handlePutMyProfile(request, env);
+      } else if (request.method === "GET" && url.pathname.startsWith("/avatars/")) {
+        res = await handleServeAvatar(env, request, url.pathname.slice("/avatars/".length));
       } else if (request.method === "GET" && url.pathname === "/users/me/profile-privacy") {
         res = await handleGetProfilePrivacy(request, env);
       } else if (request.method === "PATCH" && url.pathname === "/users/me/profile-privacy") {

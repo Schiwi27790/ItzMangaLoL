@@ -249,3 +249,11 @@ CREATE INDEX IF NOT EXISTS idx_chat_votes_message ON chat_votes(message_id);
 
 
 
+
+CREATE TABLE IF NOT EXISTS user_profiles (
+  sub TEXT PRIMARY KEY,
+  avatar_key TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);

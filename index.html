@@ -836,18 +836,33 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .comment-name-link{text-decoration:none}
 .comment-name-link:hover .comment-name,.comment-name-link:hover{text-decoration:underline}
 .pf-wrap{max-width:980px;margin:0 auto;padding:6px 4px 40px}
-.pf-hero{display:flex;gap:14px;align-items:center;margin:8px 0 16px}
-.pf-av{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--paper2);border:1px solid var(--line);flex:0 0 auto;display:grid;place-items:center;overflow:hidden}
+.pf-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:8px 0 16px;border:1px solid var(--line);border-radius:20px;background:var(--paper);overflow:hidden;padding-bottom:16px}
+.pf-banner{--pf:#e5484d;width:100%;height:96px;background:linear-gradient(135deg,var(--pf),var(--paper2))}
+.pf-av{width:96px;height:96px;border-radius:50%;background:var(--paper2);border:1px solid var(--line);flex:0 0 auto;display:grid;place-items:center;overflow:hidden;font:800 30px/1 var(--serif)}
+.pf-hero>.pf-av{margin-top:-48px;border:4px solid var(--paper);position:relative}
 .pf-av img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-meta{padding:10px 16px 0;max-width:100%}
 .pf-name{margin:0;font:800 clamp(22px,4vw,30px)/1.1 var(--serif);word-break:break-word}
 .pf-sub{color:var(--mute);font-size:13px;margin-top:4px}
+.pf-bio{margin:10px auto 0;max-width:46ch;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.pf-editbtn{margin-top:14px}
+.pf-edit{margin:0 0 16px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);display:grid;gap:14px}
+.pf-edit h3{margin:0;font:700 16px/1.2 var(--body)}
+.pf-edit-pic{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pf-edit-pic label{cursor:pointer}
+.pf-field{display:grid;gap:6px;font-size:12px;color:var(--mute)}
+.pf-field input,.pf-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--paper2);color:var(--ink);font:16px/1.4 var(--body);resize:vertical}
+.pf-swatches{display:flex;gap:10px;flex-wrap:wrap}
+.pf-swatches button{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.pf-swatches button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}
+.pf-note{margin:0;color:var(--mute);font-size:12px}
 .pf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .pf-tab{padding:9px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--paper);color:var(--ink);font:700 12px/1 var(--ui);cursor:pointer}
 .pf-tab.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .pf-panel{min-height:120px}
 .pf-lock{padding:24px 16px;border:1px dashed var(--line2);border-radius:16px;color:var(--mute);text-align:center;background:var(--paper)}
 .pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-@media(max-width:420px){.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pf-hero{align-items:flex-start}.pf-av{width:60px;height:60px}}
+@media(max-width:420px){.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 .pf-card{display:block;text-decoration:none;color:inherit;min-width:0}
 .pf-card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--paper2);display:block;border:1px solid var(--line)}
 .pf-card .t{margin-top:8px;font:600 13px/1.3 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -5722,7 +5737,7 @@ function openAccountMenu(){
   const adminItem=$("#menuAdmin");if(adminItem)adminItem.hidden=!isAdminUser();
   if(isAdminUser()) refreshAdminPendingDot();
   const av=$("#acctAv"),nm=$("#acctName"),em=$("#acctEmail");
-  if(av){av.innerHTML="";if(gUser.picture){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=safeImg(gUser.picture,"");av.appendChild(img)}else{av.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase()}}
+  if(av){av.innerHTML="";if(myPic()){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=myPic();av.appendChild(img)}else{av.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase()}}
   if(nm)nm.textContent=safeText((st.nickname||"").trim()||gUser.name||"Google user",80);
   if(em)em.textContent=safeText(gUser.email||"",120);
   const bd=$("#acctBackdrop");if(bd)bd.hidden=false;
@@ -5954,7 +5969,7 @@ function renderSettings(){
   if(gUser){
     if(acct)acct.innerHTML=esc("Signed in as "+dispName)+(adm?VBADGE:"");
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
-    if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
+    if(av){if(myPic()){av.src=myPic();av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
   }else{
     if(acct)acct.textContent="Not signed in";
@@ -6321,6 +6336,53 @@ function normalizeProfilePrivacy(src){
   const p=src&&typeof src==="object"?src:{};
   return {showProfile:p.showProfile===true,showHistory:p.showHistory===true,showLibrary:p.showLibrary===true,showStats:p.showStats===true};
 }
+// Custom picture, bio and colour are stored on the server so other readers see them.
+const PF_COLORS=["#e5484d","#ff5d7a","#f5a524","#30a46c","#3b82f6","#8e4ec6"];
+function myPic(){return gUser?safeImg(gUser.picture,""):""}
+function setMyPic(url){const pic=safeImg(url,"");if(gUser&&pic&&pic!==gUser.picture){gUser.picture=pic;saveUser();renderAuth();renderSettings()}}
+// Centre-crops to a 256px square so the stored picture stays small.
+function pfShrinkImage(file){
+  return new Promise((resolve,reject)=>{
+    if(!file||!/^image\//.test(file.type)||file.size>15*1024*1024){reject(new Error("Pick an image under 15 MB."));return}
+    const rd=new FileReader();rd.onerror=()=>reject(new Error("Couldn't read that image."));
+    rd.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("Couldn't read that image."));
+      img.onload=()=>{const side=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement("canvas");c.width=c.height=256;
+        const x=c.getContext("2d");x.fillStyle="#111";x.fillRect(0,0,256,256);
+        x.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,256,256);
+        resolve(c.toDataURL("image/jpeg",.85))};
+      img.src=rd.result};
+    rd.readAsDataURL(file);
+  });
+}
+function profileEditor(profile,onDone){
+  const draft={color:PF_COLORS.includes(profile.color)?profile.color:PF_COLORS[0]}; // draft.avatar: undefined keep, null remove, string new
+  const box=document.createElement("div");box.className="pf-edit";
+  box.innerHTML='<h3>Edit profile</h3><div class="pf-edit-pic"><div class="pf-av"></div><div class="up-inline"><label class="btn ghost">Change picture<input type="file" accept="image/*" hidden></label><button type="button" class="btn ghost" data-a="nopic">Remove</button></div></div>'+
+    '<label class="pf-field">Display name<input type="text" maxlength="40" data-f="name"></label><label class="pf-field">Bio<textarea maxlength="160" rows="3" data-f="bio"></textarea></label>'+
+    '<div class="pf-field">Banner colour<div class="pf-swatches"></div></div><p class="pf-note">Others can see your picture, name, and (if your profile is public) bio. Remove restores your Google picture.</p>'+
+    '<div class="up-inline"><button type="button" class="btn" data-a="save">Save</button><button type="button" class="btn ghost" data-a="cancel">Cancel</button></div>';
+  const q=sel=>box.querySelector(sel),name=q('[data-f="name"]'),bio=q('[data-f="bio"]'),av=q(".pf-av"),sw=q(".pf-swatches");
+  name.value=st.nickname||"";name.placeholder=safeText(profile.displayName||"",40);bio.value=safeText(profile.bio||"",160);
+  const paint=()=>{const src=draft.avatar||(draft.avatar===null?"":safeImg(profile.avatar,""));av.innerHTML="";if(src){const i=document.createElement("img");i.alt="";i.referrerPolicy="no-referrer";i.src=src;av.appendChild(i)}else av.textContent=(safeText(profile.displayName||"U",1)||"U").toUpperCase()};
+  paint();
+  q('input[type="file"]').onchange=async e=>{try{draft.avatar=await pfShrinkImage(e.target.files[0]);paint()}catch(err){toast(err.message)}e.target.value=""};
+  q('[data-a="nopic"]').onclick=()=>{draft.avatar=null;paint()};
+  PF_COLORS.forEach(c=>{const b=document.createElement("button");b.type="button";b.style.background=c;b.setAttribute("aria-label","Banner colour "+c);b.setAttribute("aria-pressed",String(c===draft.color));
+    b.onclick=()=>{draft.color=c;[...sw.children].forEach(x=>x.setAttribute("aria-pressed",String(x===b)))};sw.appendChild(b)});
+  q('[data-a="cancel"]').onclick=()=>onDone(false);
+  const saveBtn=q('[data-a="save"]');
+  saveBtn.onclick=async()=>{
+    saveBtn.disabled=true;
+    try{
+      const n=name.value.trim().slice(0,40);
+      if(n!==(st.nickname||"")){st.nickname=n;save()}
+      const j=await syncRequest("/users/me/profile",{method:"PUT",body:JSON.stringify({bio:bio.value.trim().slice(0,160),color:draft.color,avatar:draft.avatar})});
+      setMyPic(j.picture);renderAuth();renderSettings();toast("Profile saved.");
+      onDone({avatar:j.picture||profile.avatar,customAvatar:!!j.avatar,bio:j.bio,color:j.color,displayName:n||profile.displayName});
+    }catch(e){saveBtn.disabled=false;toast((e&&e.message)||"Couldn't save profile.")}
+  };
+  return box;
+}
 function profileLink(publicId){ return "#/user/"+encodeURIComponent(String(publicId||"")); }
 
 async function profileApi(path){
@@ -6345,18 +6407,29 @@ async function userProfilePage(publicId, opts={}){
 function renderUserProfile(profile, previewAsOther){
   const $c=app||$("#app"); if(!$c) return;
   const wrap=document.createElement("div"); wrap.className="pf-wrap";
-  const hero=document.createElement("div"); hero.className="pf-hero";
-  const av=document.createElement("div"); av.className="pf-av";
-  if(profile.avatar){ const img=document.createElement("img"); img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(profile.avatar,""); av.appendChild(img); }
-  else { av.textContent=(safeText(profile.displayName||"U",1)||"U").toUpperCase(); }
-  const meta=document.createElement("div");
-  const name=document.createElement("h2"); name.className="pf-name"; name.textContent=safeText(profile.displayName||"User",120);
-  const sub=document.createElement("div"); sub.className="pf-sub"; sub.textContent = profile.memberSince ? ("Member since "+new Date(profile.memberSince).toLocaleDateString()) : "Member";
-  meta.append(name,sub); hero.append(av,meta); wrap.appendChild(hero);
-
   const realOwner = !!profile.isOwner;
   const isOwner = realOwner && !previewAsOther;
   const priv = normalizeProfilePrivacy(profile.privacy);
+  const mine = isOwner && gUser ? true : false;
+  if(realOwner) setMyPic(profile.avatar);
+  const shownName = safeText((mine && (st.nickname||"").trim()) || profile.displayName || "User",120);
+  const hero=document.createElement("div"); hero.className="pf-hero";
+  const banner=document.createElement("div"); banner.className="pf-banner"; if(PF_COLORS.includes(profile.color)) banner.style.setProperty("--pf",profile.color);
+  const av=document.createElement("div"); av.className="pf-av";
+  const avSrc=safeImg(profile.avatar,"");
+  if(avSrc){ const img=document.createElement("img"); img.alt=""; img.referrerPolicy="no-referrer"; img.src=avSrc; av.appendChild(img); }
+  else { av.textContent=(safeText(shownName,1)||"U").toUpperCase(); }
+  const meta=document.createElement("div"); meta.className="pf-meta";
+  const name=document.createElement("h2"); name.className="pf-name"; name.textContent=shownName;
+  const sub=document.createElement("div"); sub.className="pf-sub"; sub.textContent = profile.memberSince ? ("Member since "+new Date(profile.memberSince).toLocaleDateString(undefined,{month:"long",year:"numeric"})) : "Member";
+  meta.append(name,sub);
+  if(profile.bio){ const bio=document.createElement("p"); bio.className="pf-bio"; bio.textContent=safeText(profile.bio,160); meta.appendChild(bio); }
+  hero.append(banner,av,meta); wrap.appendChild(hero);
+  if(mine){
+    const edit=document.createElement("button"); edit.type="button"; edit.className="btn ghost pf-editbtn"; edit.textContent="Edit profile";
+    edit.onclick=()=>{ edit.hidden=true; const form=profileEditor(profile,saved=>{ if(saved) renderUserProfile(Object.assign(profile,saved),false); else { form.remove(); edit.hidden=false; } }); hero.after(form); };
+    hero.appendChild(edit);
+  }
 
   if(profile.private && !isOwner){
     const box=document.createElement("div"); box.className="pf-lock"; box.textContent="This profile is private.";
@@ -6415,6 +6488,7 @@ function renderUserProfile(profile, previewAsOther){
     tabs.appendChild(b);
   });
   wrap.append(tabs,panel);
+  renderPanel();
 
   if(isOwner){
     const privBox=document.createElement("div"); privBox.className="pf-priv";
@@ -7389,7 +7463,7 @@ function boardPage(){
   const signInBtn=$("#bdSignIn");if(signInBtn)signInBtn.onclick=openAuth;
   if(refreshBtn)refreshBtn.onclick=()=>loadBoard(false);
   loadBoard(false);
-  boardPollTimer=setInterval(()=>{if(view==="board"&&!document.hidden)loadBoard(true);},30000);
+  boardPollTimer=setInterval(()=>{if(view==="board"&&!document.hidden)loadBoard(true);},60000);
 }
 async function pullCloudLibrary(){
   if(!syncEnabled()||syncing) return;
@@ -7434,7 +7508,7 @@ function renderAuth(){
   btn.classList.toggle("signed-in",!!gUser);
   btn.classList.toggle("on",!!(gUser&&menuOpen));
   if(gUser){
-    if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
+    if(myPic()){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=myPic(); btn.appendChild(img);}
     else{const fb=document.createElement("span"); fb.className="av"; fb.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase(); btn.appendChild(fb);}
     btn.title="Account"; btn.setAttribute("aria-label","Account menu"); btn.setAttribute("aria-haspopup","menu"); btn.setAttribute("aria-controls","accountMenu"); btn.setAttribute("aria-expanded",menuOpen?"true":"false");
     const adminItem=$("#menuAdmin"); if(adminItem) adminItem.hidden=!isAdminUser();
@@ -7442,7 +7516,7 @@ function renderAuth(){
     if(out) out.style.display="none";
     if(inn) inn.style.display="block";
     const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
-    if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
+    if(av){const pic=myPic(); if(pic) av.src=pic; else av.removeAttribute("src"); av.style.visibility=pic?"visible":"hidden";}
     if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
     if(em) em.textContent=safeText(gUser.email||"",120);
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
