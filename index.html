@@ -356,7 +356,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
   overscroll-behavior-x:contain;
   touch-action:pan-x pan-y;
   -webkit-overflow-scrolling:touch;
-  scroll-snap-type:x proximity;
+  scroll-snap-type:none;
   scroll-behavior:auto;
   scrollbar-width:none;
   scrollbar-color:transparent transparent;
@@ -3517,10 +3517,28 @@ function updRow(){
   }else{
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
-  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p>${chkBusy?`<span class="fresh-pill" id="uck">${chkLabel()}</span>`:fresh?`<span class="fresh-pill">+${fresh} new chapter${fresh===1?"":"s"}</span>`:""}</div>
+  const pill=chkBusy?`<span class="fresh-pill" id="uck">${chkLabel()}</span>`:fresh?`<span class="fresh-pill">+${fresh} new chapter${fresh===1?"":"s"}</span>`:"";
+  const html=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${l.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
+  // Rebuilding the row mid-swipe kills the scroll, so only touch the DOM when needed.
+  const head=el.querySelector(".sechead>div");
+  if(head&&el._html===html){
+    const old=head.querySelector(".fresh-pill");if(old)old.remove();
+    head.insertAdjacentHTML("beforeend",pill);syncLibDot();return;
+  }
+  if(oldRail&&(oldRail._touch||Date.now()-(oldRail._moved||0)<250)){
+    clearTimeout(el._retry);el._retry=setTimeout(updRow,300);return;
+  }
+  clearTimeout(el._retry);
+  el._html=html;el.innerHTML=html;
+  el.querySelector(".sechead>div").insertAdjacentHTML("beforeend",pill);
   const newRail=el.querySelector(".rail");if(newRail&&oldScroll>0)newRail.scrollLeft=oldScroll;
+  if(newRail){
+    const hold=e=>{newRail._touch=e.touches.length>0};
+    for(const ev of ["touchstart","touchend","touchcancel"])newRail.addEventListener(ev,hold,{passive:true});
+    newRail.addEventListener("scroll",()=>{newRail._moved=Date.now()},{passive:true});
+  }
   const c=$("#ucl");if(c)c.onclick=()=>{
     st.dismissed=(st.dismissed&&typeof st.dismissed==="object")?st.dismissed:{};
     for(const {id,u} of updList()){
