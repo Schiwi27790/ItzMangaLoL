@@ -454,6 +454,7 @@ function makeEl() {
       if (p in t) return t[p];
       if (typeof p === "symbol") return undefined;
       if (p === "then") return undefined; // never look thenable
+      if (typeof p === "string" && p.startsWith("_")) return undefined; // app expandos start unset, as on real elements
       return makeEl();
     },
     set(t, p, v) { t[p] = v; return true; },
